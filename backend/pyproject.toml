@@ -1,0 +1,70 @@
+[project]
+name = "envirometer-backend"
+version = "0.1.0"
+description = "GenAI-powered urban air quality assistant with deterministic physics and emission engines."
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+indent-width = 4
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "C901", # McCabe complexity
+    "PLR",  # pylint refactor rules
+    "BLE",  # flake8-blind-except
+    "ANN",  # flake8-annotations
+    "D",    # pydocstyle
+    "RUF",  # ruff-specific rules
+]
+ignore = [
+    "D203",   # Conflicts with D211
+    "D213",   # Conflicts with D212
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*" = [
+    "D",
+    "ANN",
+    "PLR2004",
+    "S101",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 10
+max-returns = 6
+max-statements = 40
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+disallow_untyped_defs = true
+disallow_any_generics = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "--cov=app --cov-report=term-missing"
+
+[tool.pylint.main]
+max-line-length = 88
+disable = ["too-few-public-methods"]

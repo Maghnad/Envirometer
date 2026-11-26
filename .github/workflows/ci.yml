@@ -1,0 +1,54 @@
+name: Envirometer CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-quality-and-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend & quality tooling
+        run: |
+          pip install -r requirements.txt
+          pip install ruff mypy pytest pytest-asyncio pytest-cov complexipy
+      - name: Run Ruff (complexity, docstrings, types, style)
+        run: ruff check app tests
+      - name: Run Mypy strict type check
+        run: mypy app
+      - name: Run Complexipy cognitive complexity check
+        run: complexipy app --max-complexity-allowed 15
+      - name: Run Pytest suite with coverage gate
+        run: pytest --cov=app --cov-fail-under=85
+
+  frontend-quality-and-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint (ESLint + SonarJS + jsx-a11y)
+        run: npm run lint
+      - name: Dead code check (Knip)
+        run: npm run knip
+      - name: Run Vitest + jest-axe suite
+        run: npm test
+      - name: Build production bundle
+        run: npm run build

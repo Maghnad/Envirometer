@@ -1,0 +1,29 @@
+{
+  "plugins": ["sonarjs", "jsx-a11y", "@typescript-eslint"],
+  "extends": [
+    "next/core-web-vitals",
+    "plugin:sonarjs/recommended-legacy",
+    "plugin:jsx-a11y/strict"
+  ],
+  "rules": {
+    "sonarjs/cognitive-complexity": ["error", 15],
+    "max-lines-per-function": [
+      "error",
+      { "max": 130, "skipBlankLines": true, "skipComments": true }
+    ],
+    "@typescript-eslint/no-unused-vars": [
+      "error",
+      { "argsIgnorePattern": "^_" }
+    ],
+    "@typescript-eslint/no-explicit-any": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": {
+        "max-lines-per-function": "off",
+        "sonarjs/no-duplicate-string": "off"
+      }
+    }
+  ]
+}
