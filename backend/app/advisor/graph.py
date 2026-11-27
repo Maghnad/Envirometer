@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TypedDict
+from collections.abc import Callable
+from typing import Protocol, TypedDict, cast
 
 from langgraph.graph import END, StateGraph
 
@@ -27,56 +28,78 @@ class AdvisorState(TypedDict):
     mode: str
 
 
+class AdvisorRunnable(Protocol):
+    """Typed protocol for compiled LangGraph advisor workflows."""
+
+    async def ainvoke(self, input_state: AdvisorState) -> AdvisorState:
+        """Execute graph state transitions asynchronously."""
+
+
+def _kid_safety_detail(tel: GroundedTelemetryRef) -> str:
+    """Format kid-specific outdoor safety guidance from NAQI."""
+    safety = (
+        "Outdoor exposure is relatively safer."
+        if tel.outdoor_naqi <= KIDS_SAFE_NAQI_LIMIT
+        else "Avoid outdoor toddler play right now."
+    )
+    return (
+        f"{safety} Best daytime ventilation/brief check window is "
+        f"{tel.cleanest_window}."
+    )
+
+
+_INTENT_BUILDERS: tuple[
+    tuple[tuple[str, ...], Callable[[GroundedTelemetryRef], str]],
+    ...,
+] = (
+    (("toddler", "kid", "child", "outside", "play", "safe"), _kid_safety_detail),
+    (
+        ("window", "air out", "ventilat", "open"),
+        lambda tel: (
+            f"Use the Cleanest Window Finder slot ({tel.cleanest_window}) to "
+            "cross-ventilate briefly, keeping rooms sealed during morning/night peaks."
+        ),
+    ),
+    (
+        ("indoor", "purifier", "cook", "incense", "room"),
+        lambda tel: (
+            f"Current indoor mitigation projects NAQI {tel.projected_indoor_naqi} "
+            f"(avoiding {tel.pm25_avoided_ugm3:.1f} µg/m³ PM2.5)."
+        ),
+    ),
+    (
+        ("commute", "metro", "car", "swap", "co2"),
+        lambda tel: (
+            f"Recommended commute & cooking swaps save "
+            f"{tel.co2e_saved_kg_per_year:.1f} kg CO2e/year and cut "
+            f"{tel.pm25_avoided_ugm3:.1f} µg/m³ PM2.5."
+        ),
+    ),
+)
+
+
 def _deterministic_grounded_reply(state: AdvisorState) -> str:
     """Compose a factual grounded answer when external LLM keys are unconfigured."""
     q = state["question"].lower()
     tel = state["telemetry"]
-    parts: list[str] = [
+    intro = (
         f"In {tel.city}, current outdoor NAQI is {tel.outdoor_naqi} "
         f"({tel.outdoor_band.value})."
-    ]
-
-    is_kid_query = any(
-        word in q for word in ("toddler", "kid", "child", "outside", "play", "safe")
     )
-    if is_kid_query:
-        safety = (
-            "Outdoor exposure is relatively safer."
-            if tel.outdoor_naqi <= KIDS_SAFE_NAQI_LIMIT
-            else "Avoid outdoor toddler play right now."
-        )
-        parts.append(
-            f"{safety} Best daytime ventilation/brief check window is "
-            f"{tel.cleanest_window}."
-        )
-    elif any(word in q for word in ("window", "air out", "ventilat", "open")):
-        parts.append(
-            f"Use the Cleanest Window Finder slot ({tel.cleanest_window}) to "
-            "cross-ventilate briefly, keeping rooms sealed during morning/night peaks."
-        )
-    elif any(word in q for word in ("indoor", "purifier", "cook", "incense", "room")):
-        parts.append(
-            f"Current indoor mitigation projects NAQI {tel.projected_indoor_naqi} "
-            f"(avoiding {tel.pm25_avoided_ugm3:.1f} µg/m³ PM2.5)."
-        )
-    elif any(word in q for word in ("commute", "metro", "car", "swap", "co2")):
-        parts.append(
-            f"Recommended commute & cooking swaps save "
-            f"{tel.co2e_saved_kg_per_year:.1f} kg CO2e/year and cut "
-            f"{tel.pm25_avoided_ugm3:.1f} µg/m³ PM2.5."
-        )
-    else:
-        parts.append(
-            f"Cleanest Window is {tel.cleanest_window}; projected indoor NAQI is "
-            f"{tel.projected_indoor_naqi}, saving {tel.co2e_saved_kg_per_year:.1f} kg "
-            "CO2e/year with recommended swaps."
-        )
+    detail = (
+        f"Cleanest Window is {tel.cleanest_window}; projected indoor NAQI is "
+        f"{tel.projected_indoor_naqi}, saving {tel.co2e_saved_kg_per_year:.1f} kg "
+        "CO2e/year with recommended swaps."
+    )
+    for keywords, builder in _INTENT_BUILDERS:
+        if any(word in q for word in keywords):
+            detail = builder(tel)
+            break
 
-    parts.append(state["guidance_note"])
-    return " ".join(parts)
+    return f"{intro} {detail} {state['guidance_note']}"
 
 
-def build_advisor_graph(llm_client: LLMClient) -> object:
+def build_advisor_graph(llm_client: LLMClient) -> AdvisorRunnable:
     """Compile a deterministic + optional-LLM LangGraph advisor workflow."""
 
     async def retrieve_node(state: AdvisorState) -> dict[str, str]:
@@ -114,7 +137,7 @@ def build_advisor_graph(llm_client: LLMClient) -> object:
     workflow.set_entry_point("retrieve")
     workflow.add_edge("retrieve", "synthesize")
     workflow.add_edge("synthesize", END)
-    return workflow.compile()
+    return cast(AdvisorRunnable, workflow.compile())
 
 
 def format_advisor_response(result: AdvisorState) -> AdvisorChatResponse:

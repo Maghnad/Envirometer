@@ -2,6 +2,8 @@ import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { axe } from "jest-axe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import GlobalError from "@/app/error";
+import NotFound from "@/app/not-found";
 import HomePage from "@/app/page";
 import { AqiForecastPanel } from "@/features/aqi/AqiForecastPanel";
 import {
@@ -46,7 +48,7 @@ const SAMPLE_48H: AQIForecastResponse = {
   })),
 };
 
-describe("Navigation, Forecast Keyboard A11y, Geometry, and HomePage", () => {
+describe("Navigation, Forecast Keyboard A11y, Error Boundaries, and HomePage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     mockPush.mockReset();
@@ -68,10 +70,8 @@ describe("Navigation, Forecast Keyboard A11y, Geometry, and HomePage", () => {
       </AuthProvider>,
     );
 
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    const signInLink = await screen.findByRole("link", { name: "Sign in" });
+    expect(signInLink).toHaveAttribute("aria-current", "page");
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -157,5 +157,31 @@ describe("Navigation, Forecast Keyboard A11y, Geometry, and HomePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mumbai" }));
     await waitFor(() => expect(screen.getByText("168")).toBeInTheDocument());
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("renders accessible GlobalError and NotFound boundaries with zero axe violations", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ detail: "None" }),
+      }),
+    );
+    const resetFn = vi.fn();
+    const { container: errContainer } = render(
+      <GlobalError error={new Error("Telemetry down")} reset={resetFn} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Try again/i }));
+    expect(resetFn).toHaveBeenCalled();
+    expect(await axe(errContainer)).toHaveNoViolations();
+
+    const { container: nfContainer } = render(
+      <AuthProvider>
+        <NotFound />
+      </AuthProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: /Page not found/i })).toBeInTheDocument();
+    expect(await axe(nfContainer)).toHaveNoViolations();
   });
 });

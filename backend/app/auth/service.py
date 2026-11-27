@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from uuid import UUID
 
 import httpx
@@ -27,6 +28,7 @@ from app.auth.tokens import (
 )
 from app.config import get_settings
 from app.shared.exceptions import ConflictError, UnauthorizedError
+from app.shared.http_client import HttpRequestOptions, request_json
 from app.shared.security import (
     check_login_allowed,
     clear_failed_logins,
@@ -34,7 +36,6 @@ from app.shared.security import (
 )
 
 DEMO_EMAIL = "demo@envirometer.app"
-DEMO_PASSWORD = "DemoHousehold2026!"
 _GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 _HTTP_REQUEST_TIMEOUT = 8.0
 
@@ -113,19 +114,16 @@ class AuthService:
         http_client: httpx.AsyncClient | None = None,
     ) -> AuthResponse:
         """Verify a Google OAuth2 ID token and sign in or provision the user."""
-        params = {"id_token": id_token}
         try:
-            if http_client is not None:
-                resp = await http_client.get(
-                    _GOOGLE_TOKENINFO_URL, params=params, timeout=_HTTP_REQUEST_TIMEOUT
-                )
-                resp.raise_for_status()
-                claims: dict[str, object] = resp.json()
-            else:
-                async with httpx.AsyncClient(timeout=_HTTP_REQUEST_TIMEOUT) as client:
-                    resp = await client.get(_GOOGLE_TOKENINFO_URL, params=params)
-                    resp.raise_for_status()
-                    claims = resp.json()
+            claims = await request_json(
+                "GET",
+                _GOOGLE_TOKENINFO_URL,
+                HttpRequestOptions(
+                    params={"id_token": id_token},
+                    timeout=_HTTP_REQUEST_TIMEOUT,
+                    http_client=http_client,
+                ),
+            )
         except (httpx.HTTPError, ValueError) as exc:
             raise UnauthorizedError("Invalid Google authentication token.") from exc
 
@@ -165,7 +163,7 @@ class AuthService:
             user = User(
                 email=DEMO_EMAIL,
                 full_name="Sharma Family (Demo)",
-                hashed_password=hash_password(DEMO_PASSWORD),
+                hashed_password=hash_password(secrets.token_urlsafe(24)),
                 is_demo=True,
             )
             db.add(user)

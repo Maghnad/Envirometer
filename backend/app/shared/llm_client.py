@@ -8,8 +8,10 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+from app.shared.http_client import HttpRequestOptions, request_json
 
 logger = logging.getLogger("envirometer.llm")
+_LLM_TIMEOUT_SECONDS = 15.0
 
 
 class LLMClient:
@@ -51,20 +53,17 @@ class LLMClient:
         payload: dict[str, Any],
         headers: dict[str, str],
     ) -> dict[str, Any]:
-        """Execute an HTTP POST call reusing an injected client when present."""
-        if self._http_client is not None:
-            response = await self._http_client.post(
-                url, json=payload, headers=headers, timeout=15.0
-            )
-            response.raise_for_status()
-            result: dict[str, Any] = response.json()
-            return result
-
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            response = await client.post(url, json=payload, headers=headers)
-            response.raise_for_status()
-            parsed: dict[str, Any] = response.json()
-            return parsed
+        """Execute an HTTP POST call reusing the shared async JSON helper."""
+        return await request_json(
+            "POST",
+            url,
+            HttpRequestOptions(
+                json_body=payload,
+                headers=headers,
+                timeout=_LLM_TIMEOUT_SECONDS,
+                http_client=self._http_client,
+            ),
+        )
 
     async def _call_gemini(
         self,
@@ -72,19 +71,20 @@ class LLMClient:
         user_prompt: str,
         temperature: float,
     ) -> str | None:
-        """Call Google Gemini generateContent REST API."""
+        """Call Google Gemini generateContent REST API with key in HTTP header."""
         model = self.settings.llm_model
         api_key = self.settings.llm_api_key.strip()
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
+            f"{model}:generateContent"
         )
+        headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {"temperature": temperature, "maxOutputTokens": 600},
         }
-        data = await self._post_json(url, payload, {"Content-Type": "application/json"})
+        data = await self._post_json(url, payload, headers)
         candidates = data.get("candidates", [])
         if not candidates:
             return None
@@ -128,13 +128,12 @@ class LLMClient:
         api_key = self.settings.llm_api_key.strip()
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:embedContent?key={api_key}"
+            f"{model}:embedContent"
         )
+        headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
         payload = {"content": {"parts": [{"text": text}]}}
         try:
-            data = await self._post_json(
-                url, payload, {"Content-Type": "application/json"}
-            )
+            data = await self._post_json(url, payload, headers)
             values = data.get("embedding", {}).get("values")
             if isinstance(values, list) and values:
                 return [float(val) for val in values]

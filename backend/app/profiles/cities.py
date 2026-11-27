@@ -8,6 +8,7 @@ import httpx
 
 from app.config import get_settings
 from app.shared.exceptions import ExternalProviderError, NotFoundError
+from app.shared.http_client import HttpRequestOptions, request_json
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,26 +105,6 @@ def _parse_geocoding_hit(raw: dict[str, object]) -> CityReference | None:
 _GOOGLE_GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json"
 
 
-async def _http_get_json(
-    url: str,
-    params: dict[str, str],
-    timeout: float,
-    http_client: httpx.AsyncClient | None,
-) -> dict[str, object]:
-    """Execute HTTP GET and decode JSON dictionary safely."""
-    if http_client is not None:
-        resp = await http_client.get(url, params=params, timeout=timeout)
-        resp.raise_for_status()
-        parsed: dict[str, object] = resp.json()
-        return parsed
-
-    async with httpx.AsyncClient(timeout=timeout) as client:
-        resp = await client.get(url, params=params)
-        resp.raise_for_status()
-        parsed_own: dict[str, object] = resp.json()
-        return parsed_own
-
-
 def _parse_google_geocode_hit(
     payload: dict[str, object],
     fallback_city: str,
@@ -156,11 +137,14 @@ async def _try_google_geocode(
         return None
     params = {"address": city_name.strip(), "key": api_key}
     try:
-        payload = await _http_get_json(
+        payload = await request_json(
+            "GET",
             _GOOGLE_GEOCODE_URL,
-            params,
-            settings.open_meteo_timeout_seconds,
-            http_client,
+            HttpRequestOptions(
+                params=params,
+                timeout=settings.open_meteo_timeout_seconds,
+                http_client=http_client,
+            ),
         )
     except (httpx.HTTPError, ValueError):
         return None
@@ -183,11 +167,14 @@ async def resolve_city_coordinates(
     settings = get_settings()
     params = {"name": city_name.strip(), "count": "1", "format": "json"}
     try:
-        payload = await _http_get_json(
+        payload = await request_json(
+            "GET",
             settings.open_meteo_geocoding_url,
-            params,
-            settings.open_meteo_timeout_seconds,
-            http_client,
+            HttpRequestOptions(
+                params=params,
+                timeout=settings.open_meteo_timeout_seconds,
+                http_client=http_client,
+            ),
         )
     except (httpx.HTTPError, ValueError) as exc:
         raise ExternalProviderError(

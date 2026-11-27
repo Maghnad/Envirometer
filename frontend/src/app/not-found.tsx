@@ -1,0 +1,22 @@
+import React from "react";
+import Link from "next/link";
+import { TopNav } from "@/shared/components/TopNav";
+
+export default function NotFound(): React.JSX.Element {
+  return (
+    <div className="min-h-screen bg-canvas">
+      <TopNav activeRoute="home" />
+      <main id="main-content" className="mx-auto max-w-2xl px-4 py-16">
+        <div className="rounded border border-hairline bg-surface p-6">
+          <h1 className="font-serif text-2xl font-semibold text-ink">Page not found</h1>
+          <p className="mt-2 text-sm text-muted">
+            The air-quality route you requested does not exist.
+          </p>
+          <Link href="/" className="btn-primary mt-5">
+            Back to Envirometer home
+          </Link>
+        </div>
+      </main>
+    </div>
+  );
+}

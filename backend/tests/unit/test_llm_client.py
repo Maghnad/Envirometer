@@ -94,7 +94,7 @@ async def test_llm_client_openai_compatible_and_advisor_graph(
             "reply": "",
             "mode": "deterministic_grounded",
         }
-        result = await graph.ainvoke(state)  # type: ignore[attr-defined]
+        result = await graph.ainvoke(state)
         formatted = format_advisor_response(result)
         assert formatted.mode == "llm_grounded"
         assert formatted.reply == "Keep purifier on high."

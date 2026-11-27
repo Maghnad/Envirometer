@@ -6,8 +6,13 @@ import json
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+_DEFAULT_DEV_JWT_SECRET = (
+    "envirometer-local-dev-secret-change-in-production-min-32-chars"
+)
 
 
 class Settings(BaseSettings):
@@ -23,7 +28,7 @@ class Settings(BaseSettings):
     debug: bool = False
     database_url: str = "sqlite+aiosqlite:///./envirometer.db"
 
-    jwt_secret: str = "envirometer-local-dev-secret-change-in-production-min-32-chars"
+    jwt_secret: str = _DEFAULT_DEV_JWT_SECRET
     jwt_expire_minutes: int = 30
     refresh_expire_days: int = 7
 
@@ -57,6 +62,14 @@ class Settings(BaseSettings):
             if isinstance(parsed, list):
                 return [str(item).strip() for item in parsed if str(item).strip()]
         return [origin.strip() for origin in stripped.split(",") if origin.strip()]
+
+    @model_validator(mode="after")
+    def validate_production_secret(self) -> Settings:
+        """Refuse to boot in production with the placeholder development secret."""
+        if self.is_production and self.jwt_secret == _DEFAULT_DEV_JWT_SECRET:
+            msg = "JWT_SECRET must be overridden with a strong secret in production."
+            raise ValueError(msg)
+        return self
 
     @property
     def is_production(self) -> bool:

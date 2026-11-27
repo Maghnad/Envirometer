@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,7 +81,7 @@ class AdvisorService:
             co2e_saved_kg_per_year=swaps.total_co2e_saved_kg_per_year,
         )
 
-        graph: Any = build_advisor_graph(llm_client or LLMClient())
+        graph = build_advisor_graph(llm_client or LLMClient())
         initial_state: AdvisorState = {
             "question": payload.message,
             "telemetry": telemetry,
@@ -90,5 +89,5 @@ class AdvisorService:
             "reply": "",
             "mode": "deterministic_grounded",
         }
-        final_state: AdvisorState = await graph.ainvoke(initial_state)
+        final_state = await graph.ainvoke(initial_state)
         return format_advisor_response(final_state)

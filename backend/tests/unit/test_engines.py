@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from app.advisor.knowledge import retrieve_relevant_guidance
 from app.aqi.schemas import HourlyForecastPoint
@@ -71,7 +72,7 @@ def test_cleanest_window_finder_selects_afternoon_trough() -> None:
     assert window.pm25_avoided_vs_peak_ugm3 == 135.0
 
     profile = HouseholdProfile(
-        owner_id="00000000-0000-0000-0000-000000000001",  # type: ignore[arg-type]
+        owner_id=UUID("00000000-0000-0000-0000-000000000001"),
         household_name="Test Home",
         city="Delhi NCR",
         latitude=28.61,

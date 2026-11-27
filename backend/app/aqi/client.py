@@ -10,6 +10,7 @@ import httpx
 
 from app.config import get_settings
 from app.shared.exceptions import ExternalProviderError
+from app.shared.http_client import HttpRequestOptions, request_json
 
 _FORECAST_HOURS = 48
 _FORECAST_DAYS = 3
@@ -80,19 +81,15 @@ class OpenMeteoClient:
 
     async def _request_json(self, params: dict[str, str]) -> dict[str, Any]:
         """Execute GET request against Open-Meteo air quality endpoint."""
-        url = self.settings.open_meteo_base_url
-        timeout = self.settings.open_meteo_timeout_seconds
-        if self._http_client is not None:
-            resp = await self._http_client.get(url, params=params, timeout=timeout)
-            resp.raise_for_status()
-            data: dict[str, Any] = resp.json()
-            return data
-
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.get(url, params=params)
-            resp.raise_for_status()
-            parsed: dict[str, Any] = resp.json()
-            return parsed
+        return await request_json(
+            "GET",
+            self.settings.open_meteo_base_url,
+            HttpRequestOptions(
+                params=params,
+                timeout=self.settings.open_meteo_timeout_seconds,
+                http_client=self._http_client,
+            ),
+        )
 
     async def _fetch_google_current(
         self,
@@ -104,22 +101,22 @@ class OpenMeteoClient:
         if not api_key:
             return None
 
-        url = f"{_GOOGLE_AIR_QUALITY_URL}?key={api_key}"
+        headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
         payload: dict[str, Any] = {
             "location": {"latitude": latitude, "longitude": longitude},
             "extraComputations": ["POLLUTANT_CONCENTRATION"],
         }
-        timeout = self.settings.open_meteo_timeout_seconds
         try:
-            if self._http_client is not None:
-                resp = await self._http_client.post(url, json=payload, timeout=timeout)
-                resp.raise_for_status()
-                raw: dict[str, Any] = resp.json()
-            else:
-                async with httpx.AsyncClient(timeout=timeout) as client:
-                    resp = await client.post(url, json=payload)
-                    resp.raise_for_status()
-                    raw = resp.json()
+            raw = await request_json(
+                "POST",
+                _GOOGLE_AIR_QUALITY_URL,
+                HttpRequestOptions(
+                    json_body=payload,
+                    headers=headers,
+                    timeout=self.settings.open_meteo_timeout_seconds,
+                    http_client=self._http_client,
+                ),
+            )
         except (httpx.HTTPError, ValueError):
             return None
 
