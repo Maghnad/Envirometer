@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Response, status
+from fastapi import APIRouter, Cookie, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
@@ -23,7 +23,11 @@ from app.config import get_settings
 from app.database import get_db
 from app.profiles.service import ProfileService
 from app.shared.exceptions import UnauthorizedError
-from app.shared.security import rate_limit, set_csrf_cookie
+from app.shared.security import (
+    rate_limit,
+    set_csrf_cookie,
+    verify_csrf_double_submit,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -114,15 +118,23 @@ async def demo_household_login(
     dependencies=[Depends(rate_limit(max_requests=20, scope="auth_refresh"))],
 )
 async def refresh_tokens(
+    request: Request,
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
     payload: RefreshTokenRequest | None = None,
     refresh_token: Annotated[str | None, Cookie()] = None,
 ) -> AuthResponse:
     """Rotate JWT tokens using either body refresh_token or HttpOnly cookie."""
-    token_value = payload.refresh_token if payload else refresh_token
-    if not token_value:
-        raise UnauthorizedError("Refresh token missing from body and cookies.")
+    if payload is not None:
+        token_value = payload.refresh_token
+    else:
+        if not refresh_token:
+            raise UnauthorizedError("Refresh token missing from body and cookies.")
+        verify_csrf_double_submit(
+            request.cookies.get("csrf_token"),
+            request.headers.get("X-CSRF-Token"),
+        )
+        token_value = refresh_token
 
     auth_response = await AuthService.refresh(db, token_value)
     _set_auth_cookies(response, auth_response.tokens.refresh_token)

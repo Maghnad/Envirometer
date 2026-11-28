@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { SegmentedControl } from "@/shared/components/FormFields";
+import { MetricTile } from "@/shared/components/MetricTile";
 import type {
   CommuteMode,
   CookingFuel,
@@ -10,6 +11,12 @@ import type {
   WindowState,
 } from "@/shared/contracts";
 import { getBandStyle } from "@/shared/naqiStyles";
+import {
+  WHAT_IF_COMMUTE_OPTIONS,
+  WHAT_IF_COOKING_OPTIONS,
+  WHAT_IF_PURIFIER_OPTIONS,
+  WINDOW_OPTIONS,
+} from "@/shared/options";
 
 interface WhatIfSimulatorPanelProps {
   readonly whatIf: WhatIfResponse;
@@ -20,34 +27,6 @@ interface WhatIfSimulatorPanelProps {
     target_cooking: CookingFuel;
   }) => Promise<void>;
 }
-
-const METRIC_BOX_CLASS = "rounded border border-hairline bg-canvas p-3";
-
-const WINDOW_OPTIONS = [
-  { value: "closed", label: "Sealed" },
-  { value: "cracked", label: "Cracked" },
-  { value: "open", label: "Open" },
-];
-
-const PURIFIER_OPTIONS = [
-  { value: "off", label: "None" },
-  { value: "low", label: "DIY / Low" },
-  { value: "high", label: "HEPA High" },
-];
-
-const COMMUTE_OPTIONS = [
-  { value: "metro", label: "Metro" },
-  { value: "bus", label: "Bus" },
-  { value: "cycle", label: "Cycle" },
-  { value: "car_petrol", label: "Car" },
-];
-
-const COOKING_OPTIONS = [
-  { value: "induction", label: "Induction" },
-  { value: "png", label: "PNG" },
-  { value: "lpg", label: "LPG" },
-  { value: "biomass", label: "Biomass" },
-];
 
 function WhatIfMetricsGrid({
   whatIf,
@@ -67,7 +46,7 @@ function WhatIfMetricsGrid({
             {whatIf.baseline_indoor_naqi} → {whatIf.simulated_indoor_naqi}
           </span>
         </div>
-        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-sm bg-well">
+        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-sm bg-well" aria-hidden="true">
           <div
             style={{ width: `${simPct}%` }}
             className={`h-full transition-all duration-300 ${bandStyle.bar}`}
@@ -76,32 +55,28 @@ function WhatIfMetricsGrid({
       </div>
 
       <div aria-live="polite" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className={METRIC_BOX_CLASS}>
-          <div className="text-xs text-muted">Indoor NAQI Shift</div>
-          <div className="mt-0.5 font-mono text-lg font-medium tabular-nums text-ink">
-            {whatIf.baseline_indoor_naqi} → {whatIf.simulated_indoor_naqi}
-          </div>
-        </div>
-        <div className={METRIC_BOX_CLASS}>
-          <div className="text-xs text-muted">PM2.5 Avoided</div>
-          <div className="mt-0.5 font-mono text-lg font-medium tabular-nums text-pine">
-            {whatIf.pm25_avoided_ugm3.toFixed(1)} µg/m³
-          </div>
-        </div>
-        <div className={METRIC_BOX_CLASS}>
-          <div className="text-xs text-muted">Annual CO2e Saved</div>
-          <div className="mt-0.5 font-mono text-lg font-medium tabular-nums text-pine">
-            {whatIf.annual_co2e_saved_kg.toFixed(0)} kg
-          </div>
-        </div>
-        <div className={METRIC_BOX_CLASS}>
-          <div className="text-xs text-muted">Monthly Cost Delta</div>
-          <div className="mt-0.5 font-mono text-lg font-medium tabular-nums text-ink">
-            {whatIf.monthly_cost_delta_inr <= 0
+        <MetricTile
+          label="Indoor NAQI Shift"
+          value={`${whatIf.baseline_indoor_naqi} → ${whatIf.simulated_indoor_naqi}`}
+        />
+        <MetricTile
+          label="PM2.5 Avoided"
+          value={`${whatIf.pm25_avoided_ugm3.toFixed(1)} µg/m³`}
+          valueToneClass="text-pine"
+        />
+        <MetricTile
+          label="Annual CO2e Saved"
+          value={`${whatIf.annual_co2e_saved_kg.toFixed(0)} kg`}
+          valueToneClass="text-pine"
+        />
+        <MetricTile
+          label="Monthly Cost Delta"
+          value={
+            whatIf.monthly_cost_delta_inr <= 0
               ? `-₹${Math.abs(whatIf.monthly_cost_delta_inr)}`
-              : `+₹${whatIf.monthly_cost_delta_inr}`}
-          </div>
-        </div>
+              : `+₹${whatIf.monthly_cost_delta_inr}`
+          }
+        />
       </div>
     </>
   );
@@ -156,8 +131,7 @@ export function WhatIfSimulatorPanel({
           label="Window Strategy"
           value={windowState}
           options={WINDOW_OPTIONS}
-          onChange={(v) => {
-            const val = v as WindowState;
+          onChange={(val) => {
             setWindowState(val);
             trigger({ window_state: val });
           }}
@@ -165,9 +139,8 @@ export function WhatIfSimulatorPanel({
         <SegmentedControl
           label="Air Purifier"
           value={purifier}
-          options={PURIFIER_OPTIONS}
-          onChange={(v) => {
-            const val = v as PurifierLevel;
+          options={WHAT_IF_PURIFIER_OPTIONS}
+          onChange={(val) => {
             setPurifier(val);
             trigger({ purifier_level: val });
           }}
@@ -175,9 +148,8 @@ export function WhatIfSimulatorPanel({
         <SegmentedControl
           label="Commute Mode"
           value={commute}
-          options={COMMUTE_OPTIONS}
-          onChange={(v) => {
-            const val = v as CommuteMode;
+          options={WHAT_IF_COMMUTE_OPTIONS}
+          onChange={(val) => {
             setCommute(val);
             trigger({ target_commute: val });
           }}
@@ -185,9 +157,8 @@ export function WhatIfSimulatorPanel({
         <SegmentedControl
           label="Cooking Fuel"
           value={cooking}
-          options={COOKING_OPTIONS}
-          onChange={(v) => {
-            const val = v as CookingFuel;
+          options={WHAT_IF_COOKING_OPTIONS}
+          onChange={(val) => {
             setCooking(val);
             trigger({ target_cooking: val });
           }}

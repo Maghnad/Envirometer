@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.aqi.service import AQIService
 from app.profiles.models import HouseholdProfile
-from app.profiles.service import ProfileService
 from app.routines.schemas import DailyAirPlanResponse, RoutineSlot
 from app.routines.window_finder import (
     build_daily_slots,
@@ -45,13 +44,8 @@ class RoutineService:
         profile: HouseholdProfile | None = None,
     ) -> DailyAirPlanResponse:
         """Build a 4-slot daily air routine grounded in 48h forecast metrics."""
-        resolved_profile = profile or await ProfileService.get_or_create_default(
-            db, owner_id
-        )
-        forecast = await AQIService.get_forecast(
-            resolved_profile.city,
-            resolved_profile.latitude,
-            resolved_profile.longitude,
+        resolved_profile, forecast = await AQIService.get_household_forecast(
+            db, owner_id, profile=profile
         )
 
         cleanest = find_cleanest_ventilation_window(forecast.hourly)

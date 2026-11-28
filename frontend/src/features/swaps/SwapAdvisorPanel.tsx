@@ -3,32 +3,16 @@
 import React from "react";
 import type { SwapControlsState } from "@/features/dashboard/hooks/useDashboardData";
 import { SegmentedControl } from "@/shared/components/FormFields";
-import type {
-  CommuteMode,
-  CookingFuel,
-  SwapComparisonResponse,
-} from "@/shared/contracts";
+import { ExternalAnchor } from "@/shared/components/MetricTile";
+import type { SwapComparisonResponse } from "@/shared/contracts";
 import { getBandStyle } from "@/shared/naqiStyles";
+import { SWAP_COMMUTE_OPTIONS, SWAP_COOKING_OPTIONS } from "@/shared/options";
 
 interface SwapAdvisorPanelProps {
   readonly swaps: SwapComparisonResponse;
   readonly controls: SwapControlsState;
   readonly onChange: (next: SwapControlsState) => void;
 }
-
-const COMMUTE_TARGETS = [
-  { value: "metro", label: "Metro" },
-  { value: "bus", label: "Bus" },
-  { value: "cycle", label: "Cycle" },
-  { value: "walk", label: "Walk" },
-  { value: "two_wheeler", label: "2-Wheeler" },
-];
-
-const COOKING_TARGETS = [
-  { value: "induction", label: "Induction" },
-  { value: "png", label: "PNG Gas" },
-  { value: "lpg", label: "LPG" },
-];
 
 export function SwapAdvisorPanel({
   swaps,
@@ -71,18 +55,14 @@ export function SwapAdvisorPanel({
         <SegmentedControl
           label="Target Commute Mode"
           value={controls.target_commute}
-          options={COMMUTE_TARGETS}
-          onChange={(v) =>
-            onChange({ ...controls, target_commute: v as CommuteMode })
-          }
+          options={SWAP_COMMUTE_OPTIONS}
+          onChange={(v) => onChange({ ...controls, target_commute: v })}
         />
         <SegmentedControl
           label="Target Cooking Fuel"
           value={controls.target_cooking}
-          options={COOKING_TARGETS}
-          onChange={(v) =>
-            onChange({ ...controls, target_cooking: v as CookingFuel })
-          }
+          options={SWAP_COOKING_OPTIONS}
+          onChange={(v) => onChange({ ...controls, target_cooking: v })}
         />
       </div>
 
@@ -118,16 +98,13 @@ export function SwapAdvisorPanel({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3 text-xs text-muted">
         <span>Verify local transit stations and commute times before switching mode.</span>
-        <a
+        <ExternalAnchor
           href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
             swaps.city,
           )}&travelmode=${controls.target_commute === "cycle" ? "bicycling" : "transit"}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-pine underline underline-offset-4 hover:text-ink"
         >
           View live route on Google Maps →
-        </a>
+        </ExternalAnchor>
       </div>
     </section>
   );

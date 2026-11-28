@@ -9,46 +9,22 @@ import {
 } from "@/shared/components/FormFields";
 import type {
   BudgetTier,
-  CookingFuel,
-  IncenseUsage,
   IndoorHack,
   IndoorSimulationResponse,
-  PurifierLevel,
-  WindowState,
 } from "@/shared/contracts";
 import { getBandStyle } from "@/shared/naqiStyles";
+import {
+  INCENSE_OPTIONS,
+  INDOOR_FUEL_OPTIONS,
+  PURIFIER_CONTROL_OPTIONS,
+  WINDOW_OPTIONS,
+} from "@/shared/options";
 
 interface IndoorLabPanelProps {
   readonly indoor: IndoorSimulationResponse;
   readonly controls: IndoorControlsState;
   readonly onChange: (next: IndoorControlsState) => void;
 }
-
-const WINDOW_OPTIONS = [
-  { value: "closed", label: "Sealed" },
-  { value: "cracked", label: "Cracked" },
-  { value: "open", label: "Open" },
-];
-
-const PURIFIER_OPTIONS = [
-  { value: "off", label: "Off" },
-  { value: "low", label: "Low" },
-  { value: "high", label: "High HEPA" },
-];
-
-const FUEL_OPTIONS = [
-  { value: "induction", label: "Induction" },
-  { value: "png", label: "Piped Gas (PNG)" },
-  { value: "lpg", label: "LPG Cylinder" },
-  { value: "kerosene", label: "Kerosene" },
-  { value: "biomass", label: "Biomass / Wood" },
-];
-
-const INCENSE_OPTIONS = [
-  { value: "none", label: "None" },
-  { value: "occasional", label: "Occasional" },
-  { value: "daily", label: "Daily" },
-];
 
 const TIER_FILTERS: readonly { value: "all" | BudgetTier; label: string }[] = [
   { value: "all", label: "All Hacks" },
@@ -166,7 +142,7 @@ export function IndoorLabPanel({
             <span>If Windows Stay Open</span>
             <span>{indoor.baseline_indoor_pm25.toFixed(1)} µg/m³</span>
           </div>
-          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-sm bg-well">
+          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-sm bg-well" aria-hidden="true">
             <div
               style={{ width: `${baseWidthPct}%` }}
               className="h-full bg-zinc-500 transition-all duration-300"
@@ -178,7 +154,7 @@ export function IndoorLabPanel({
             <span>With Your Chosen Controls</span>
             <span>{indoor.projected_indoor_pm25.toFixed(1)} µg/m³</span>
           </div>
-          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-sm bg-well">
+          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-sm bg-well" aria-hidden="true">
             <div
               style={{ width: `${projWidthPct}%` }}
               className={`h-full transition-all duration-300 ${bandStyle.bar}`}
@@ -192,27 +168,27 @@ export function IndoorLabPanel({
           label="Windows"
           value={controls.window_state}
           options={WINDOW_OPTIONS}
-          onChange={(v) => onChange({ ...controls, window_state: v as WindowState })}
+          onChange={(v) => onChange({ ...controls, window_state: v })}
         />
         <SegmentedControl
           label="HEPA Purifier"
           value={controls.purifier_level}
-          options={PURIFIER_OPTIONS}
-          onChange={(v) => onChange({ ...controls, purifier_level: v as PurifierLevel })}
+          options={PURIFIER_CONTROL_OPTIONS}
+          onChange={(v) => onChange({ ...controls, purifier_level: v })}
         />
         <SelectField
           id="indoor-fuel"
           label="Cooking Fuel"
           value={controls.cooking_fuel}
-          options={FUEL_OPTIONS}
-          onChange={(v) => onChange({ ...controls, cooking_fuel: v as CookingFuel })}
+          options={INDOOR_FUEL_OPTIONS}
+          onChange={(v) => onChange({ ...controls, cooking_fuel: v })}
         />
         <SelectField
           id="indoor-incense"
           label="Incense / Dhoop"
           value={controls.incense_usage}
           options={INCENSE_OPTIONS}
-          onChange={(v) => onChange({ ...controls, incense_usage: v as IncenseUsage })}
+          onChange={(v) => onChange({ ...controls, incense_usage: v })}
         />
         <div className="flex items-end pb-2">
           <CheckboxField

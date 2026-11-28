@@ -21,7 +21,6 @@ from app.aqi.service import AQIService
 from app.indoor.schemas import IndoorSimulationRequest
 from app.indoor.service import IndoorService
 from app.profiles.schemas import CommuteMode, CookingFuel
-from app.profiles.service import ProfileService
 from app.routines.service import RoutineService
 from app.shared.llm_client import LLMClient
 from app.swaps.schemas import SwapComparisonRequest
@@ -40,10 +39,7 @@ class AdvisorService:
         llm_client: LLMClient | None = None,
     ) -> AdvisorChatResponse:
         """Gather grounded telemetry across engines and execute advisor graph."""
-        profile = await ProfileService.get_or_create_default(db, owner_id)
-        await AQIService.get_forecast(
-            profile.city, profile.latitude, profile.longitude
-        )
+        profile, _ = await AQIService.get_household_forecast(db, owner_id)
         routine, indoor, swaps = await asyncio.gather(
             RoutineService.generate_daily_plan(
                 db, owner_id, llm_client, profile=profile

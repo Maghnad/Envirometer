@@ -1,4 +1,5 @@
 import React from "react";
+import { ExternalAnchor } from "@/shared/components/MetricTile";
 import type { DailyAirPlanResponse } from "@/shared/contracts";
 import { getBandStyle } from "@/shared/naqiStyles";
 
@@ -107,14 +108,12 @@ export function DailyPlanPanel({
                     -{slot.co2e_saved_kg.toFixed(2)} kg CO2e
                   </span>
                 )}
-                <a
+                <ExternalAnchor
                   href={buildGoogleCalendarUrl(routine.city, routine.current_naqi, slot)}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="ml-auto font-sans text-xs font-medium text-pine underline underline-offset-4 hover:text-ink"
                 >
                   + Google Calendar
-                </a>
+                </ExternalAnchor>
               </div>
             </article>
           );

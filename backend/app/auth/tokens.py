@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID
 
 import bcrypt
@@ -43,7 +43,7 @@ def create_access_token(user_id: UUID, email: str) -> str:
     """Create a short-lived HS256 access token."""
     settings = get_settings()
     now = datetime.now(UTC)
-    payload: dict[str, Any] = {
+    payload: dict[str, str | int] = {
         "sub": str(user_id),
         "email": email,
         "type": "access",
@@ -57,7 +57,7 @@ def create_refresh_token(user_id: UUID) -> str:
     """Create a longer-lived HS256 refresh token."""
     settings = get_settings()
     now = datetime.now(UTC)
-    payload: dict[str, Any] = {
+    payload: dict[str, str | int] = {
         "sub": str(user_id),
         "type": "refresh",
         "iat": int(now.timestamp()),
@@ -66,11 +66,11 @@ def create_refresh_token(user_id: UUID) -> str:
     return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
 
 
-def decode_token(token: str) -> dict[str, Any]:
+def decode_token(token: str) -> dict[str, object]:
     """Decode and verify signature and expiration of an HS256 JWT token."""
     settings = get_settings()
     try:
-        decoded: dict[str, Any] = jwt.decode(
+        decoded: dict[str, object] = jwt.decode(
             token,
             settings.jwt_secret,
             algorithms=["HS256"],

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,26 +27,19 @@ async def request_json(
 ) -> dict[str, Any]:
     """Execute an async HTTP request and return the decoded JSON object."""
     opts = options or HttpRequestOptions()
-    if opts.http_client is not None:
-        resp = await opts.http_client.request(
-            method,
-            url,
-            params=opts.params,
-            json=opts.json_body,
-            headers=opts.headers,
-            timeout=opts.timeout,
-        )
-        resp.raise_for_status()
-        data: dict[str, Any] = resp.json()
-        return data
-
-    async with httpx.AsyncClient(timeout=opts.timeout) as client:
+    client_cm: AbstractAsyncContextManager[httpx.AsyncClient] = (
+        nullcontext(opts.http_client)
+        if opts.http_client is not None
+        else httpx.AsyncClient(timeout=opts.timeout)
+    )
+    async with client_cm as client:
         resp = await client.request(
             method,
             url,
             params=opts.params,
             json=opts.json_body,
             headers=opts.headers,
+            timeout=opts.timeout,
         )
         resp.raise_for_status()
         parsed: dict[str, Any] = resp.json()

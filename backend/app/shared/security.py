@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import hmac
 import secrets
 import time
 from collections import defaultdict, deque
 from collections.abc import Awaitable, Callable
 
-import bleach  # type: ignore[import-untyped]
+import bleach
 from fastapi import Request, Response
 
 from app.config import get_settings
-from app.shared.exceptions import RateLimitExceededError
+from app.shared.exceptions import RateLimitExceededError, UnauthorizedError
 
 MIN_CLEAN_TEXT_LENGTH = 2
 _MAX_RATE_BUCKETS = 2048
@@ -51,6 +52,19 @@ def set_csrf_cookie(response: Response) -> str:
         max_age=settings.refresh_expire_days * 24 * 3600,
     )
     return token
+
+
+def verify_csrf_double_submit(
+    csrf_cookie: str | None,
+    csrf_header: str | None,
+) -> None:
+    """Verify double-submit CSRF cookie and header with constant-time compare."""
+    if (
+        not csrf_cookie
+        or not csrf_header
+        or not hmac.compare_digest(csrf_cookie, csrf_header)
+    ):
+        raise UnauthorizedError("CSRF token missing or invalid.")
 
 
 def _evict_if_full(store: dict[str, deque[float]], key: str) -> None:

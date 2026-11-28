@@ -123,14 +123,16 @@ async def test_rate_limiter_and_auth_refresh_edge_cases(
     )
     assert r_wrong.status_code == 401
 
-    # Cookie-based refresh after demo login -> 200
+    # Cookie-based refresh requires double-submit X-CSRF-Token header
     demo_res = await async_client.post("/auth/demo")
     assert demo_res.status_code == 200
-    refresh_cookie = demo_res.cookies.get("refresh_token")
-    assert refresh_cookie is not None
+    csrf_cookie = demo_res.cookies.get("csrf_token")
+    assert csrf_cookie is not None
+    missing_csrf = await async_client.post("/auth/refresh")
+    assert missing_csrf.status_code == 401
     cookie_res = await async_client.post(
         "/auth/refresh",
-        cookies={"refresh_token": refresh_cookie},
+        headers={"X-CSRF-Token": csrf_cookie},
     )
     assert cookie_res.status_code == 200
 

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import time
+from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from uuid import UUID
 
 import httpx
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.aqi.client import OpenMeteoClient
 from app.aqi.schemas import (
@@ -29,7 +32,9 @@ from app.profiles.cities import (
     CityReference,
     resolve_city_coordinates,
 )
+from app.profiles.models import HouseholdProfile
 from app.profiles.schemas import CommuteMode, CookingFuel
+from app.profiles.service import ProfileService
 from app.routines.window_finder import find_cleanest_ventilation_window
 from app.shared.exceptions import ExternalProviderError
 from app.shared.naqi import NAQIBand, compute_composite_naqi, compute_naqi_from_pm25
@@ -165,6 +170,24 @@ class AQIService:
         return forecast
 
     @classmethod
+    async def get_household_forecast(
+        cls,
+        db: AsyncSession,
+        owner_id: UUID,
+        profile: HouseholdProfile | None = None,
+    ) -> tuple[HouseholdProfile, AQIForecastResponse]:
+        """Resolve a user's household profile and return its live AQI forecast."""
+        resolved_profile = profile or await ProfileService.get_or_create_default(
+            db, owner_id
+        )
+        forecast = await cls.get_forecast(
+            resolved_profile.city,
+            resolved_profile.latitude,
+            resolved_profile.longitude,
+        )
+        return resolved_profile, forecast
+
+    @classmethod
     async def get_preview(
         cls,
         city: str,
@@ -280,26 +303,24 @@ class AQIService:
         """Fetch live NAQI telemetry across Indian cities using a pooled HTTP client."""
         opts = options or ForecastQueryOptions()
         sem = asyncio.Semaphore(_MAP_MAX_CONCURRENCY)
-
-        if opts.http_client is not None:
+        pool_cm: AbstractAsyncContextManager[httpx.AsyncClient] = (
+            nullcontext(opts.http_client)
+            if opts.http_client is not None
+            else httpx.AsyncClient(timeout=_MAP_HTTP_TIMEOUT_SECONDS)
+        )
+        async with pool_cm as pool:
+            pooled_opts = ForecastQueryOptions(
+                force_refresh=opts.force_refresh,
+                http_client=pool,
+                use_cache=opts.use_cache,
+            )
             raw_results = await asyncio.gather(
-                *(cls._fetch_map_city(ref, sem, opts) for ref in REFERENCE_CITIES),
+                *(
+                    cls._fetch_map_city(ref, sem, pooled_opts)
+                    for ref in REFERENCE_CITIES
+                ),
                 return_exceptions=True,
             )
-        else:
-            async with httpx.AsyncClient(timeout=_MAP_HTTP_TIMEOUT_SECONDS) as pool:
-                pooled_opts = ForecastQueryOptions(
-                    force_refresh=opts.force_refresh,
-                    http_client=pool,
-                    use_cache=opts.use_cache,
-                )
-                raw_results = await asyncio.gather(
-                    *(
-                        cls._fetch_map_city(ref, sem, pooled_opts)
-                        for ref in REFERENCE_CITIES
-                    ),
-                    return_exceptions=True,
-                )
 
         readings = [
             item for item in raw_results if isinstance(item, IndiaMapCityReading)

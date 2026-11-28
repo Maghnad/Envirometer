@@ -12,6 +12,10 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 _DEFAULT_DEV_JWT_SECRET = (
     "envirometer-local-dev-secret-change-in-production-min-32-chars"
 )
+_EXAMPLE_PLACEHOLDER_SECRET = (
+    "change-this-to-a-long-random-production-secret-key-min-32-chars"
+)
+_MIN_PROD_SECRET_LEN = 32
 
 
 class Settings(BaseSettings):
@@ -64,9 +68,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_secret(self) -> Settings:
-        """Refuse to boot in production with the placeholder development secret."""
-        if self.is_production and self.jwt_secret == _DEFAULT_DEV_JWT_SECRET:
-            msg = "JWT_SECRET must be overridden with a strong secret in production."
+        """Refuse to boot in production with weak or placeholder JWT secrets."""
+        secret = self.jwt_secret.strip()
+        weak_placeholders = {_DEFAULT_DEV_JWT_SECRET, _EXAMPLE_PLACEHOLDER_SECRET}
+        if self.is_production and (
+            secret in weak_placeholders or len(secret) < _MIN_PROD_SECRET_LEN
+        ):
+            msg = "JWT_SECRET must be a strong 32+ char secret in production."
             raise ValueError(msg)
         return self
 

@@ -150,6 +150,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps): React.JSX.Element {
 
       {error && (
         <div
+          id="auth-error-banner"
           role="alert"
           aria-live="polite"
           className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
@@ -193,6 +194,8 @@ export function AuthFormCard({ mode }: AuthFormCardProps): React.JSX.Element {
           type="email"
           required
           autoComplete="email"
+          invalid={Boolean(error)}
+          describedBy={error ? "auth-error-banner" : undefined}
           value={email}
           onChange={setEmail}
           placeholder="name@example.com"
@@ -205,6 +208,8 @@ export function AuthFormCard({ mode }: AuthFormCardProps): React.JSX.Element {
           required
           minLength={8}
           autoComplete={isSignup ? "new-password" : "current-password"}
+          invalid={Boolean(error)}
+          describedBy={error ? "auth-error-banner" : undefined}
           value={password}
           onChange={setPassword}
         />

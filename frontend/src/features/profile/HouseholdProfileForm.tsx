@@ -9,37 +9,15 @@ import {
   TextInputField,
 } from "@/shared/components/FormFields";
 import type {
-  BudgetTier,
   CityOption,
-  CommuteMode,
-  CookingFuel,
   HouseholdProfile,
   HouseholdProfileUpsert,
 } from "@/shared/contracts";
-
-const COMMUTE_OPTIONS = [
-  { value: "car_petrol", label: "Car (Petrol)" },
-  { value: "car_diesel", label: "Car (Diesel)" },
-  { value: "two_wheeler", label: "Two-Wheeler" },
-  { value: "metro", label: "Metro" },
-  { value: "bus", label: "Bus" },
-  { value: "cycle", label: "Cycle" },
-  { value: "walk", label: "Walk" },
-];
-
-const FUEL_OPTIONS = [
-  { value: "lpg", label: "LPG Cylinder" },
-  { value: "png", label: "Piped Natural Gas (PNG)" },
-  { value: "induction", label: "Induction" },
-  { value: "kerosene", label: "Kerosene" },
-  { value: "biomass", label: "Biomass / Firewood" },
-];
-
-const BUDGET_OPTIONS = [
-  { value: "free", label: "Zero Cost Hacks Only" },
-  { value: "under_500", label: "Under ₹500 DIY Filters" },
-  { value: "premium", label: "Premium HEPA Purifiers" },
-];
+import {
+  BUDGET_OPTIONS,
+  COMMUTE_PROFILE_OPTIONS,
+  PROFILE_FUEL_OPTIONS,
+} from "@/shared/options";
 
 const DEFAULT_FORM: HouseholdProfileUpsert = {
   household_name: "My Household",
@@ -61,11 +39,13 @@ function useHouseholdProfileForm() {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     Promise.all([
       apiRequest<CityOption[]>("/profiles/cities"),
       apiRequest<HouseholdProfile>("/profiles/me").catch(() => null),
     ])
       .then(([cityList, existing]) => {
+        if (!active) return;
         setCities(cityList);
         if (existing) {
           setForm({
@@ -81,7 +61,16 @@ function useHouseholdProfileForm() {
           });
         }
       })
-      .catch(() => undefined);
+      .catch((err: unknown) => {
+        if (active) {
+          setMessage(
+            err instanceof Error ? err.message : "Could not load city presets.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleSave(e: React.FormEvent): Promise<void> {
@@ -185,22 +174,22 @@ export function HouseholdProfileForm(): React.JSX.Element {
           id="prof-commute"
           label="Primary Commute Mode"
           value={form.commute_mode}
-          options={COMMUTE_OPTIONS}
-          onChange={(v) => setForm({ ...form, commute_mode: v as CommuteMode })}
+          options={COMMUTE_PROFILE_OPTIONS}
+          onChange={(v) => setForm({ ...form, commute_mode: v })}
         />
         <SelectField
           id="prof-fuel"
           label="Primary Cooking Fuel"
           value={form.cooking_fuel}
-          options={FUEL_OPTIONS}
-          onChange={(v) => setForm({ ...form, cooking_fuel: v as CookingFuel })}
+          options={PROFILE_FUEL_OPTIONS}
+          onChange={(v) => setForm({ ...form, cooking_fuel: v })}
         />
         <SelectField
           id="prof-budget"
           label="Clean-Air Intervention Budget"
           value={form.budget_tier}
           options={BUDGET_OPTIONS}
-          onChange={(v) => setForm({ ...form, budget_tier: v as BudgetTier })}
+          onChange={(v) => setForm({ ...form, budget_tier: v })}
         />
         <div className="flex flex-col justify-end gap-2 pt-2">
           <CheckboxField

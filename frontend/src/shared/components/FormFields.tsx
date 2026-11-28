@@ -1,12 +1,8 @@
 import React from "react";
+import type { SelectOption } from "@/shared/options";
 
 const FIELD_CLASS =
   "mt-1 block w-full rounded border border-hairline bg-white px-3 py-2 text-sm text-ink transition-colors focus:border-pine";
-
-interface SelectOption {
-  readonly value: string;
-  readonly label: string;
-}
 
 interface TextInputFieldProps {
   readonly id: string;
@@ -21,6 +17,8 @@ interface TextInputFieldProps {
   readonly placeholder?: string;
   readonly autoComplete?: string;
   readonly list?: string;
+  readonly invalid?: boolean;
+  readonly describedBy?: string;
 }
 
 export function TextInputField({
@@ -36,6 +34,8 @@ export function TextInputField({
   placeholder,
   autoComplete,
   list,
+  invalid = false,
+  describedBy,
 }: TextInputFieldProps): React.JSX.Element {
   return (
     <div>
@@ -52,6 +52,8 @@ export function TextInputField({
         placeholder={placeholder}
         autoComplete={autoComplete}
         list={list}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={FIELD_CLASS}
@@ -60,21 +62,21 @@ export function TextInputField({
   );
 }
 
-interface SelectFieldProps {
+interface SelectFieldProps<T extends string = string> {
   readonly id: string;
   readonly label: string;
-  readonly value: string;
-  readonly options: readonly SelectOption[];
-  readonly onChange: (value: string) => void;
+  readonly value: T;
+  readonly options: readonly SelectOption<T>[];
+  readonly onChange: (value: T) => void;
 }
 
-export function SelectField({
+export function SelectField<T extends string = string>({
   id,
   label,
   value,
   options,
   onChange,
-}: SelectFieldProps): React.JSX.Element {
+}: SelectFieldProps<T>): React.JSX.Element {
   return (
     <div>
       <label htmlFor={id} className="block text-sm font-medium text-ink">
@@ -83,7 +85,10 @@ export function SelectField({
       <select
         id={id}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          const match = options.find((opt) => opt.value === e.target.value);
+          if (match) onChange(match.value);
+        }}
         className={FIELD_CLASS}
       >
         {options.map((opt) => (
@@ -120,19 +125,19 @@ export function CheckboxField({
   );
 }
 
-interface SegmentedControlProps {
+interface SegmentedControlProps<T extends string = string> {
   readonly label: string;
-  readonly value: string;
-  readonly options: readonly SelectOption[];
-  readonly onChange: (value: string) => void;
+  readonly value: T;
+  readonly options: readonly SelectOption<T>[];
+  readonly onChange: (value: T) => void;
 }
 
-export function SegmentedControl({
+export function SegmentedControl<T extends string = string>({
   label,
   value,
   options,
   onChange,
-}: SegmentedControlProps): React.JSX.Element {
+}: SegmentedControlProps<T>): React.JSX.Element {
   return (
     <fieldset>
       <legend className="block text-xs font-medium text-muted">{label}</legend>

@@ -166,11 +166,18 @@ function useDashboardMutations({
   const runIndoorSimulation = useCallback(
     async (next: IndoorControlsState): Promise<void> => {
       setIndoorControls(next);
-      const indoor = await apiRequest<IndoorSimulationResponse>("/indoor/simulate", {
-        method: "POST",
-        body: JSON.stringify(next),
-      });
-      setState((prev) => ({ ...prev, indoor }));
+      try {
+        const indoor = await apiRequest<IndoorSimulationResponse>("/indoor/simulate", {
+          method: "POST",
+          body: JSON.stringify(next),
+        });
+        setState((prev) => ({ ...prev, indoor, error: null }));
+      } catch (err) {
+        setState((prev) => ({
+          ...prev,
+          error: err instanceof Error ? err.message : "Could not update room simulation.",
+        }));
+      }
     },
     [setIndoorControls, setState],
   );
@@ -178,17 +185,24 @@ function useDashboardMutations({
   const runSwapComparison = useCallback(
     async (next: SwapControlsState): Promise<void> => {
       setSwapControls(next);
-      const swaps = await apiRequest<SwapComparisonResponse>("/swaps/compare", {
-        method: "POST",
-        body: JSON.stringify({
-          current_commute: profile?.commute_mode ?? "car_petrol",
-          target_commute: next.target_commute,
-          daily_distance_km: profile?.commute_distance_km ?? 14,
-          current_cooking: profile?.cooking_fuel ?? "lpg",
-          target_cooking: next.target_cooking,
-        }),
-      });
-      setState((prev) => ({ ...prev, swaps }));
+      try {
+        const swaps = await apiRequest<SwapComparisonResponse>("/swaps/compare", {
+          method: "POST",
+          body: JSON.stringify({
+            current_commute: profile?.commute_mode ?? "car_petrol",
+            target_commute: next.target_commute,
+            daily_distance_km: profile?.commute_distance_km ?? 14,
+            current_cooking: profile?.cooking_fuel ?? "lpg",
+            target_cooking: next.target_cooking,
+          }),
+        });
+        setState((prev) => ({ ...prev, swaps, error: null }));
+      } catch (err) {
+        setState((prev) => ({
+          ...prev,
+          error: err instanceof Error ? err.message : "Could not compare swap options.",
+        }));
+      }
     },
     [profile, setState, setSwapControls],
   );
@@ -200,11 +214,18 @@ function useDashboardMutations({
       target_commute: CommuteMode;
       target_cooking: CookingFuel;
     }): Promise<void> => {
-      const whatIf = await apiRequest<WhatIfResponse>("/simulator/what-if", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      setState((prev) => ({ ...prev, whatIf }));
+      try {
+        const whatIf = await apiRequest<WhatIfResponse>("/simulator/what-if", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        setState((prev) => ({ ...prev, whatIf, error: null }));
+      } catch (err) {
+        setState((prev) => ({
+          ...prev,
+          error: err instanceof Error ? err.message : "Could not run What-If simulation.",
+        }));
+      }
     },
     [setState],
   );
@@ -249,8 +270,11 @@ export function useDashboardData(authReady = true) {
 
   const controlsRef = useRef({ indoor: indoorControls, swaps: swapControls });
   controlsRef.current = { indoor: indoorControls, swaps: swapControls };
+  const loadSeqRef = useRef(0);
 
   const loadAll = useCallback(async (forceRefresh = false): Promise<void> => {
+    const seq = loadSeqRef.current + 1;
+    loadSeqRef.current = seq;
     let isInitialLoad = false;
     setState((prev) => {
       isInitialLoad = prev.profile === null;
@@ -269,6 +293,7 @@ export function useDashboardData(authReady = true) {
         swaps,
         isInitialLoad,
       );
+      if (seq !== loadSeqRef.current) return;
       if (isInitialLoad && snapshot.profile) {
         const fuel = snapshot.profile.cooking_fuel;
         setIndoorControls((prev) => ({ ...prev, cooking_fuel: fuel }));
@@ -282,6 +307,7 @@ export function useDashboardData(authReady = true) {
         error: null,
       }));
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       setState((prev) => ({
         ...prev,
         loading: false,
@@ -298,8 +324,14 @@ export function useDashboardData(authReady = true) {
       const query = forceRefresh ? "?refresh=true" : "";
       const indiaMap = await apiRequest<IndiaMapResponse>(`/aqi/india-map${query}`);
       setState((prev) => ({ ...prev, indiaMap, mapRefreshing: false }));
-    } catch {
-      setState((prev) => ({ ...prev, mapRefreshing: false }));
+    } catch (err) {
+      setState((prev) => ({
+        ...prev,
+        mapRefreshing: false,
+        error:
+          prev.error ??
+          (err instanceof Error ? err.message : "Could not refresh India AQI map."),
+      }));
     }
   }, []);
 

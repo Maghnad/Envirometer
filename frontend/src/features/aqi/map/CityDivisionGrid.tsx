@@ -79,7 +79,11 @@ export function CityDivisionGrid({
           className="w-32 rounded border border-hairline bg-white px-2 py-1 text-xs text-ink"
         />
       </div>
-      <div className="grid max-h-44 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+      <div
+        role="region"
+        aria-label="City divisions list"
+        className="grid max-h-44 grid-cols-2 gap-1.5 overflow-y-auto pr-1"
+      >
         {visible.map((item) => {
           const style = getBandStyle(item.band);
           const selected = item.city.toLowerCase() === activeCity.toLowerCase();
@@ -87,6 +91,7 @@ export function CityDivisionGrid({
             <button
               key={item.city}
               type="button"
+              aria-pressed={selected}
               onMouseEnter={() => onHoverCity(item.city)}
               onFocus={() => onHoverCity(item.city)}
               onClick={() => {

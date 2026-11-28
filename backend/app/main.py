@@ -11,12 +11,10 @@ from fastapi.responses import JSONResponse
 
 from app.advisor.router import router as advisor_router
 from app.aqi.router import router as aqi_router
-from app.auth import models as _auth_models  # noqa: F401
 from app.auth.router import router as auth_router
 from app.config import get_settings
 from app.database import init_db
 from app.indoor.router import router as indoor_router
-from app.profiles import models as _profile_models  # noqa: F401
 from app.profiles.router import router as profiles_router
 from app.routines.router import router as routines_router
 from app.shared.exceptions import AppError

@@ -1,4 +1,5 @@
 import React from "react";
+import { ExternalAnchor } from "@/shared/components/MetricTile";
 import { NaqiMeter } from "@/shared/components/NaqiMeter";
 import type { IndiaMapCityReading } from "@/shared/contracts";
 import { getBandStyle } from "@/shared/naqiStyles";
@@ -51,14 +52,11 @@ export function CityInspectorCard({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <a
+        <ExternalAnchor
           href={`https://www.google.com/maps/search/?api=1&query=${inspected.latitude},${inspected.longitude}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs font-medium text-pine underline underline-offset-4 hover:text-ink"
         >
           Open in Google Maps →
-        </a>
+        </ExternalAnchor>
         {canSwitch ? (
           <button
             type="button"

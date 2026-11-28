@@ -2,11 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { ApiClientError, apiRequest } from "@/shared/api";
+import { MetricTile } from "@/shared/components/MetricTile";
 import { NaqiMeter } from "@/shared/components/NaqiMeter";
 import type { AQIPreviewResponse, CityOption } from "@/shared/contracts";
 import { getBandStyle } from "@/shared/naqiStyles";
 
-const PREVIEW_TILE_CLASS = "rounded border border-hairline bg-canvas p-3";
 const DEFAULT_CITY = "Delhi NCR";
 const QUICK_CITY_NAMES = [DEFAULT_CITY, "Gurugram", "Lucknow", "Mumbai", "Bengaluru"];
 
@@ -42,14 +42,18 @@ function useLiveCityPreview() {
   );
 
   useEffect(() => {
+    let active = true;
     apiRequest<CityOption[]>("/profiles/cities")
       .then((rows) => {
-        if (rows.length > 0) {
+        if (active && rows.length > 0) {
           setCityList(rows.slice(0, 5).map((item) => item.name));
         }
       })
       .catch(() => undefined);
     loadPreview(DEFAULT_CITY, false).catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, [loadPreview]);
 
   return { cityList, selectedCity, preview, loading, error, loadPreview };
@@ -89,30 +93,28 @@ function PreviewMetricsGrid({
       <NaqiMeter naqi={preview.naqi} band={preview.band} />
 
       <div className="grid grid-cols-2 gap-2.5 border-t border-hairline pt-4">
-        <div className={PREVIEW_TILE_CLASS}>
-          <div className="text-xs text-muted">Fine Dust Outside (PM2.5)</div>
-          <div className="mt-0.5 font-mono text-base font-medium tabular-nums text-ink">
-            {preview.pm25.toFixed(1)} µg/m³
-          </div>
-        </div>
-        <div className={PREVIEW_TILE_CLASS}>
-          <div className="text-xs text-muted">Best Time to Open Windows</div>
-          <div className="mt-0.5 font-mono text-base font-medium tabular-nums text-ink">
-            {preview.cleanest_window}
-          </div>
-        </div>
-        <div className={PREVIEW_TILE_CLASS}>
-          <div className="text-xs text-muted">Room Air With Purifier</div>
-          <div className="mt-0.5 font-mono text-base font-medium tabular-nums text-pine">
-            Score {preview.indoor_with_hepa} (Safer)
-          </div>
-        </div>
-        <div className={PREVIEW_TILE_CLASS}>
-          <div className="text-xs text-muted">If You Switch Car to Metro</div>
-          <div className="mt-0.5 font-mono text-base font-medium tabular-nums text-pine">
-            -{preview.metro_co2e_year} kg CO2e/yr
-          </div>
-        </div>
+        <MetricTile
+          label="Fine Dust Outside (PM2.5)"
+          value={`${preview.pm25.toFixed(1)} µg/m³`}
+          valueSizeClass="text-base"
+        />
+        <MetricTile
+          label="Best Time to Open Windows"
+          value={preview.cleanest_window}
+          valueSizeClass="text-base"
+        />
+        <MetricTile
+          label="Room Air With Purifier"
+          value={`Score ${preview.indoor_with_hepa} (Safer)`}
+          valueSizeClass="text-base"
+          valueToneClass="text-pine"
+        />
+        <MetricTile
+          label="If You Switch Car to Metro"
+          value={`-${preview.metro_co2e_year} kg CO2e/yr`}
+          valueSizeClass="text-base"
+          valueToneClass="text-pine"
+        />
       </div>
 
       <div className="font-mono text-[11px] text-muted">

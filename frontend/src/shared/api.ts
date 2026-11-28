@@ -8,6 +8,20 @@ function resolveApiBaseUrl(): string {
   return "http://localhost:8000";
 }
 
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined" || !document.cookie) {
+    return null;
+  }
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return null;
+}
+
 let inMemoryToken: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
 
@@ -24,13 +38,26 @@ export function setAccessToken(token: string | null): void {
   inMemoryToken = token;
 }
 
+function buildAuthHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra);
+  headers.set("Content-Type", "application/json");
+  if (inMemoryToken) {
+    headers.set("Authorization", `Bearer ${inMemoryToken}`);
+  }
+  const csrfToken = readCookie("csrf_token");
+  if (csrfToken) {
+    headers.set("X-CSRF-Token", csrfToken);
+  }
+  return headers;
+}
+
 async function performRefresh(baseUrl: string): Promise<boolean> {
   if (refreshInFlight) {
     return refreshInFlight;
   }
   refreshInFlight = fetch(`${baseUrl}/auth/refresh`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: buildAuthHeaders(),
     credentials: "include",
   })
     .then(async (res) => {
@@ -54,11 +81,7 @@ async function executeFetch(
   path: string,
   options: RequestInit,
 ): Promise<Response> {
-  const headers = new Headers(options.headers);
-  headers.set("Content-Type", "application/json");
-  if (inMemoryToken) {
-    headers.set("Authorization", `Bearer ${inMemoryToken}`);
-  }
+  const headers = buildAuthHeaders(options.headers);
   try {
     return await fetch(`${baseUrl}${path}`, {
       ...options,

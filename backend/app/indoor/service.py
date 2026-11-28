@@ -16,7 +16,6 @@ from app.indoor.schemas import (
 from app.indoor.simulator import compute_indoor_pm25, select_tiered_hacks
 from app.profiles.models import HouseholdProfile
 from app.profiles.schemas import BudgetTier
-from app.profiles.service import ProfileService
 from app.shared.naqi import classify_naqi_band, compute_naqi_from_pm25
 
 
@@ -32,13 +31,8 @@ class IndoorService:
         profile: HouseholdProfile | None = None,
     ) -> IndoorSimulationResponse:
         """Compute baseline vs mitigated indoor PM2.5, NAQI band, and hacks."""
-        resolved_profile = profile or await ProfileService.get_or_create_default(
-            db, owner_id
-        )
-        forecast = await AQIService.get_forecast(
-            resolved_profile.city,
-            resolved_profile.latitude,
-            resolved_profile.longitude,
+        resolved_profile, forecast = await AQIService.get_household_forecast(
+            db, owner_id, profile=profile
         )
 
         outdoor_pm25 = (

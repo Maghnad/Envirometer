@@ -17,11 +17,16 @@ from app.profiles.schemas import (
     HouseholdProfileUpsert,
 )
 from app.profiles.service import ProfileService
+from app.shared.security import rate_limit
 
 router = APIRouter(prefix="/profiles", tags=["Household Profile"])
 
 
-@router.get("/cities", response_model=list[CityOptionResponse])
+@router.get(
+    "/cities",
+    response_model=list[CityOptionResponse],
+    dependencies=[Depends(rate_limit(max_requests=60, scope="profile_cities"))],
+)
 async def list_reference_cities() -> list[CityOptionResponse]:
     """Return curated city coordinates for onboarding location selection."""
     return [

@@ -37,7 +37,31 @@ from app.shared.security import (
 
 DEMO_EMAIL = "demo@envirometer.app"
 _GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
+_TRUSTED_GOOGLE_ISSUERS = frozenset(
+    {"accounts.google.com", "https://accounts.google.com"}
+)
 _HTTP_REQUEST_TIMEOUT = 8.0
+
+
+def _validate_google_claims(claims: dict[str, object]) -> tuple[str, str]:
+    """Validate audience, issuer, and verified email on Google ID token claims."""
+    settings = get_settings()
+    expected_aud = settings.google_client_id.strip()
+    if settings.is_production and not expected_aud:
+        raise UnauthorizedError("Google OAuth client ID is not configured.")
+    if expected_aud and claims.get("aud") != expected_aud:
+        raise UnauthorizedError("Google token client audience mismatch.")
+    issuer = str(claims.get("iss", "")).strip()
+    if issuer and issuer not in _TRUSTED_GOOGLE_ISSUERS:
+        raise UnauthorizedError("Untrusted Google token issuer.")
+    if str(claims.get("email_verified", "")).lower() != "true":
+        raise UnauthorizedError("Verified Google email is required.")
+
+    email = str(claims.get("email", "")).strip().lower()
+    if not email:
+        raise UnauthorizedError("Google account email missing.")
+    display_name = str(claims.get("name") or email.split("@")[0])[:120]
+    return email, display_name
 
 
 class AuthService:
@@ -127,24 +151,14 @@ class AuthService:
         except (httpx.HTTPError, ValueError) as exc:
             raise UnauthorizedError("Invalid Google authentication token.") from exc
 
-        settings = get_settings()
-        expected_aud = settings.google_client_id.strip()
-        if expected_aud and claims.get("aud") != expected_aud:
-            raise UnauthorizedError("Google token client audience mismatch.")
-        if str(claims.get("email_verified", "")).lower() != "true":
-            raise UnauthorizedError("Verified Google email is required.")
-
-        email = str(claims.get("email", "")).strip().lower()
-        if not email:
-            raise UnauthorizedError("Google account email missing.")
+        email, display_name = _validate_google_claims(claims)
 
         user = await cls.get_by_email(db, email)
         if user is None:
-            display_name = str(claims.get("name") or email.split("@")[0])[:120]
             user = User(
                 email=email,
                 full_name=display_name,
-                hashed_password=hash_password(id_token[-32:]),
+                hashed_password=hash_password(secrets.token_urlsafe(32)),
             )
             db.add(user)
             await db.flush()

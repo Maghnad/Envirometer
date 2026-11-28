@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, TypedDict
 
 import httpx
 
@@ -23,13 +23,23 @@ _GOOGLE_AIR_QUALITY_URL = (
 )
 
 
+class PollutantSample(TypedDict):
+    """Typed pollutant reading at a single UTC timestamp."""
+
+    timestamp: datetime
+    pm25: float
+    pm10: float
+    no2: float
+    o3: float
+
+
 @dataclass(frozen=True, slots=True)
 class OpenMeteoSeries:
     """Structured live telemetry series parsed from Open-Meteo responses."""
 
     source: str
-    current: dict[str, Any]
-    hourly: list[dict[str, Any]]
+    current: PollutantSample
+    hourly: list[PollutantSample]
 
 
 class OpenMeteoClient:
@@ -95,7 +105,7 @@ class OpenMeteoClient:
         self,
         latitude: float,
         longitude: float,
-    ) -> dict[str, Any] | None:
+    ) -> PollutantSample | None:
         """Fetch hyperlocal current conditions via Google Air Quality API."""
         api_key = self.settings.google_maps_api_key.strip()
         if not api_key:
@@ -123,7 +133,7 @@ class OpenMeteoClient:
         return self._parse_google_current(raw)
 
     @staticmethod
-    def _parse_google_current(raw: dict[str, Any]) -> dict[str, Any] | None:
+    def _parse_google_current(raw: dict[str, Any]) -> PollutantSample | None:
         """Extract PM2.5/PM10/NO2/O3 values from Google Air Quality JSON."""
         pollutants = raw.get("pollutants")
         if not isinstance(pollutants, list):
@@ -165,8 +175,8 @@ class OpenMeteoClient:
     def _parse_current_reading(
         cls,
         raw: dict[str, Any],
-        fallback_row: dict[str, Any],
-    ) -> dict[str, Any]:
+        fallback_row: PollutantSample,
+    ) -> PollutantSample:
         """Parse Open-Meteo 'current' measurement object with fallback to first slot."""
         current = raw.get("current")
         if not isinstance(current, dict) or current.get("pm2_5") is None:
@@ -211,7 +221,7 @@ class OpenMeteoClient:
         return 0
 
     @classmethod
-    def _parse_open_meteo(cls, raw: dict[str, Any]) -> list[dict[str, Any]]:
+    def _parse_open_meteo(cls, raw: dict[str, Any]) -> list[PollutantSample]:
         """Transform Open-Meteo parallel hourly arrays into upcoming 48h rows."""
         hourly = raw.get("hourly", {})
         times: list[str] = hourly.get("time", [])
@@ -226,7 +236,7 @@ class OpenMeteoClient:
         )
         start_idx = cls._find_start_index(times, current_time)
 
-        rows: list[dict[str, Any]] = []
+        rows: list[PollutantSample] = []
         end_idx = min(len(times), start_idx + _FORECAST_HOURS)
         for idx in range(start_idx, end_idx):
             pm25 = pm25_vals[idx] if idx < len(pm25_vals) else None

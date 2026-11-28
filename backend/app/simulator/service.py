@@ -11,7 +11,6 @@ from app.aqi.service import AQIService
 from app.indoor.schemas import IndoorSimulationRequest
 from app.indoor.service import IndoorService
 from app.profiles.schemas import CommuteMode, CookingFuel
-from app.profiles.service import ProfileService
 from app.shared.naqi import compute_naqi_from_pm25
 from app.simulator.schemas import WhatIfRequest, WhatIfResponse
 from app.swaps.schemas import SwapComparisonRequest
@@ -29,10 +28,7 @@ class SimulatorService:
         payload: WhatIfRequest,
     ) -> WhatIfResponse:
         """Evaluate combined indoor and commute/cooking swap impacts."""
-        profile = await ProfileService.get_or_create_default(db, owner_id)
-        await AQIService.get_forecast(
-            profile.city, profile.latitude, profile.longitude
-        )
+        profile, _ = await AQIService.get_household_forecast(db, owner_id)
         indoor, swaps = await asyncio.gather(
             IndoorService.simulate(
                 db,

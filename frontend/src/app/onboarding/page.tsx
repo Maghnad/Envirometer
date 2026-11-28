@@ -21,7 +21,12 @@ export default function OnboardingPage(): React.JSX.Element {
       <TopNav activeRoute="onboarding" />
       <main id="main-content" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         {isLoading || !user ? (
-          <p className="text-sm text-muted">Verifying household session...</p>
+          <div>
+            <h1 className="font-serif text-2xl font-semibold text-ink">
+              Household Profile Setup
+            </h1>
+            <p className="mt-2 text-sm text-muted">Verifying household session...</p>
+          </div>
         ) : (
           <HouseholdProfileForm />
         )}

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { MetricTile } from "@/shared/components/MetricTile";
 import { NaqiMeter } from "@/shared/components/NaqiMeter";
 import type { AQIForecastResponse, HourlyForecastPoint } from "@/shared/contracts";
 import { getBandStyle } from "@/shared/naqiStyles";
@@ -9,8 +10,6 @@ interface AqiForecastPanelProps {
   readonly forecast: AQIForecastResponse;
 }
 
-const STAT_BOX_CLASS = "rounded border border-hairline bg-canvas p-3";
-
 function HourlyTrajectoryChart({
   hourly,
 }: {
@@ -18,11 +17,32 @@ function HourlyTrajectoryChart({
 }): React.JSX.Element {
   const [dayTab, setDayTab] = useState<0 | 1>(0);
   const [selectedHourIdx, setSelectedHourIdx] = useState<number>(0);
+  const barRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const windowSlice = dayTab === 0 ? hourly.slice(0, 24) : hourly.slice(24, 48);
   const activeSeries = windowSlice.length > 0 ? windowSlice : hourly.slice(0, 24);
   const maxNaqi = Math.max(...activeSeries.map((pt) => pt.naqi), 100);
   const inspected = activeSeries[selectedHourIdx] ?? activeSeries[0];
+
+  function selectAndFocusHour(nextIdx: number): void {
+    const clamped = Math.max(0, Math.min(activeSeries.length - 1, nextIdx));
+    setSelectedHourIdx(clamped);
+    barRefs.current[clamped]?.focus();
+  }
+
+  function handleBarKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, idx: number): void {
+    const keyOffsets: Record<string, number> = {
+      ArrowRight: idx + 1,
+      ArrowLeft: idx - 1,
+      Home: 0,
+      End: activeSeries.length - 1,
+    };
+    const nextIdx = keyOffsets[e.key];
+    if (nextIdx !== undefined) {
+      e.preventDefault();
+      selectAndFocusHour(nextIdx);
+    }
+  }
 
   return (
     <div className="mt-5">
@@ -76,15 +96,12 @@ function HourlyTrajectoryChart({
           return (
             <button
               key={point.timestamp}
+              ref={(el) => {
+                barRefs.current[idx] = el;
+              }}
               type="button"
               onClick={() => setSelectedHourIdx(idx)}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowRight") {
-                  setSelectedHourIdx((prev) => Math.min(activeSeries.length - 1, prev + 1));
-                } else if (e.key === "ArrowLeft") {
-                  setSelectedHourIdx((prev) => Math.max(0, prev - 1));
-                }
-              }}
+              onKeyDown={(e) => handleBarKeyDown(e, idx)}
               aria-label={`${point.hour_label} NAQI ${point.naqi} ${point.band}`}
               aria-pressed={selected}
               title={`${point.hour_label} — NAQI ${point.naqi} (${point.pm25} µg/m³)`}
@@ -93,6 +110,7 @@ function HourlyTrajectoryChart({
               }`}
             >
               <span
+                aria-hidden="true"
                 style={{ height: `${heightPct}%` }}
                 className={`block w-full rounded-t-sm ${barStyle.bar}`}
               />
@@ -123,6 +141,10 @@ export function AqiForecastPanel({
   forecast,
 }: AqiForecastPanelProps): React.JSX.Element {
   const style = getBandStyle(forecast.current_band);
+  const updatedTime = new Date(forecast.fetched_at).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   return (
     <section
@@ -132,7 +154,7 @@ export function AqiForecastPanel({
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-4">
         <div>
           <h2 id="aqi-panel-heading" className="font-serif text-2xl font-semibold text-ink">
-            {forecast.city} — Outside Air Quality & 48-Hour Forecast
+            {forecast.city} — Outside Air Quality &amp; 48-Hour Forecast
           </h2>
           <p className="mt-1 text-sm text-muted">{forecast.health_advisory}</p>
         </div>
@@ -157,39 +179,19 @@ export function AqiForecastPanel({
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className={STAT_BOX_CLASS}>
-          <div className="text-xs text-muted">Fine Dust (PM2.5)</div>
-          <div className="mt-0.5 font-mono text-lg font-medium tabular-nums text-ink">
-            {forecast.current_pm25.toFixed(1)} µg/m³
-          </div>
-        </div>
-        <div className={STAT_BOX_CLASS}>
-          <div className="text-xs text-muted">Coarse Dust (PM10)</div>
-          <div className="mt-0.5 font-mono text-lg font-medium tabular-nums text-ink">
-            {forecast.current_pm10.toFixed(1)} µg/m³
-          </div>
-        </div>
-        <div className={STAT_BOX_CLASS}>
-          <div className="text-xs text-muted">Main Pollutant</div>
-          <div className="mt-0.5 font-mono text-lg font-medium text-ink">
-            {forecast.dominant_pollutant}
-          </div>
-        </div>
-        <div className={STAT_BOX_CLASS}>
-          <div className="text-xs text-muted">Live Source</div>
-          <div className="mt-0.5 font-mono text-sm font-medium text-ink">
-            {forecast.source.includes("google_air_quality")
+        <MetricTile label="Fine Dust (PM2.5)" value={`${forecast.current_pm25.toFixed(1)} µg/m³`} />
+        <MetricTile label="Coarse Dust (PM10)" value={`${forecast.current_pm10.toFixed(1)} µg/m³`} />
+        <MetricTile label="Main Pollutant" value={forecast.dominant_pollutant} />
+        <MetricTile
+          label="Live Source"
+          valueSizeClass="text-sm"
+          value={
+            forecast.source.includes("google_air_quality")
               ? "Google AQ + Open-Meteo"
-              : "Open-Meteo Live"}
-          </div>
-          <div className="mt-0.5 font-mono text-[11px] text-muted">
-            Updated{" "}
-            {new Date(forecast.fetched_at).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </div>
-        </div>
+              : "Open-Meteo Live"
+          }
+          subtext={`Updated ${updatedTime}`}
+        />
       </div>
 
       <HourlyTrajectoryChart hourly={forecast.hourly} />

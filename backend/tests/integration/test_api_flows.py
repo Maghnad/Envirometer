@@ -31,12 +31,18 @@ async def test_auth_lifecycle_and_demo_household(async_client: AsyncClient) -> N
     r_dup = await async_client.post("/auth/signup", json=signup_body)
     assert r_dup.status_code == 409
 
-    # 2. Invalid login 401
+    # 2. Invalid login 401 then valid login 200
     r_bad = await async_client.post(
         "/auth/login",
         json={"email": "family@example.com", "password": "WrongPassword!"},
     )
     assert r_bad.status_code == 401
+    r_ok = await async_client.post(
+        "/auth/login",
+        json={"email": "family@example.com", "password": "StrongPassword123!"},
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["user"]["email"] == "family@example.com"
 
     # 3. 1-click Demo Household login
     r_demo = await async_client.post("/auth/demo")
