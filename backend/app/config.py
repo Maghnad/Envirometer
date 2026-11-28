@@ -9,7 +9,6 @@ from typing import Annotated, Literal
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-
 _DEFAULT_DEV_JWT_SECRET = (
     "envirometer-local-dev-secret-change-in-production-min-32-chars"
 )

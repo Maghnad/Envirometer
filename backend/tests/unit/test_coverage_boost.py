@@ -88,6 +88,27 @@ async def test_google_error_fallbacks_and_shared_http_client(
         )
         assert res["ok"] is True
 
+    class _FakeOwnClient:
+        def __init__(self, **_kwargs: object) -> None:
+            pass
+
+        async def __aenter__(self) -> _FakeOwnClient:
+            return self
+
+        async def __aexit__(self, *_args: object) -> None:
+            return None
+
+        async def request(self, *_args: object, **_kwargs: object) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={"own": True},
+                request=httpx.Request("GET", "https://example.invalid/ping"),
+            )
+
+    monkeypatch.setattr(httpx, "AsyncClient", _FakeOwnClient)
+    own_res = await request_json("GET", "https://example.invalid/ping")
+    assert own_res["own"] is True
+
 
 @pytest.mark.asyncio
 async def test_google_auth_route_and_profile_upsert_fresh_user(

@@ -64,7 +64,7 @@ export function IndiaMapSvg({
       </p>
       <svg
         viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
-        role="img"
+        role="group"
         aria-label="Interactive air quality map of India divided by city regions"
         className="mx-auto h-auto max-h-[450px] w-full"
       >

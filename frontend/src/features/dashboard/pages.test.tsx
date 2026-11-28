@@ -159,7 +159,17 @@ describe("Navigation, Forecast Keyboard A11y, Error Boundaries, and HomePage", (
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders accessible GlobalError and NotFound boundaries with zero axe violations", async () => {
+  it("renders accessible GlobalError boundary with zero axe violations", async () => {
+    const resetFn = vi.fn();
+    const { container } = render(
+      <GlobalError error={new Error("Telemetry down")} reset={resetFn} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Try again/i }));
+    expect(resetFn).toHaveBeenCalled();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("renders accessible NotFound page with zero axe violations", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -168,20 +178,12 @@ describe("Navigation, Forecast Keyboard A11y, Error Boundaries, and HomePage", (
         json: async () => ({ detail: "None" }),
       }),
     );
-    const resetFn = vi.fn();
-    const { container: errContainer } = render(
-      <GlobalError error={new Error("Telemetry down")} reset={resetFn} />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Try again/i }));
-    expect(resetFn).toHaveBeenCalled();
-    expect(await axe(errContainer)).toHaveNoViolations();
-
-    const { container: nfContainer } = render(
+    const { container } = render(
       <AuthProvider>
         <NotFound />
       </AuthProvider>,
     );
     expect(await screen.findByRole("heading", { name: /Page not found/i })).toBeInTheDocument();
-    expect(await axe(nfContainer)).toHaveNoViolations();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
