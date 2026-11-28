@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
@@ -21,6 +22,8 @@ from app.shared.exceptions import AppError
 from app.simulator.router import router as simulator_router
 from app.swaps.router import router as swaps_router
 
+logger = logging.getLogger("envirometer.api")
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -37,6 +40,9 @@ def create_app() -> FastAPI:
         description="GenAI urban air quality assistant with deterministic telemetry.",
         version="0.1.0",
         lifespan=lifespan,
+        docs_url=None if settings.is_production else "/docs",
+        redoc_url=None if settings.is_production else "/redoc",
+        openapi_url=None if settings.is_production else "/openapi.json",
     )
 
     app.add_middleware(
@@ -61,6 +67,7 @@ def create_app() -> FastAPI:
             "camera=(), microphone=(), geolocation=()"
         )
         response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+        response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
         response.headers["Strict-Transport-Security"] = (
             "max-age=31536000; includeSubDomains; preload"
         )
@@ -73,6 +80,16 @@ def create_app() -> FastAPI:
     async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
         """Convert typed domain exceptions into standardized JSON responses."""
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+    @app.exception_handler(Exception)
+    async def unhandled_error_handler(
+        _request: Request, exc: Exception
+    ) -> JSONResponse:
+        """Return safe generic JSON on unexpected errors without leaking traces."""
+        logger.exception("Unhandled server error: %s", type(exc).__name__)
+        return JSONResponse(
+            status_code=500, content={"detail": "Internal server error."}
+        )
 
     @app.get("/health", tags=["Health"])
     async def health_check() -> dict[str, str]:

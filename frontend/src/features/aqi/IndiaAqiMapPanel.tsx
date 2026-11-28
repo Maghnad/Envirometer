@@ -26,11 +26,20 @@ function resolveSvgCoords(
   svg: SVGSVGElement | null,
   event: React.SyntheticEvent<SVGPathElement>,
 ): { latitude: number; longitude: number } | null {
-  if (!svg || !(event.nativeEvent instanceof MouseEvent)) return null;
+  const native = event.nativeEvent;
+  if (
+    !svg ||
+    !("clientX" in native) ||
+    typeof native.clientX !== "number" ||
+    !("clientY" in native) ||
+    typeof native.clientY !== "number"
+  ) {
+    return null;
+  }
   const rect = svg.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return null;
-  const svgX = ((event.nativeEvent.clientX - rect.left) / rect.width) * MAP_WIDTH;
-  const svgY = ((event.nativeEvent.clientY - rect.top) / rect.height) * MAP_HEIGHT;
+  const svgX = ((native.clientX - rect.left) / rect.width) * MAP_WIDTH;
+  const svgY = ((native.clientY - rect.top) / rect.height) * MAP_HEIGHT;
   return unprojectSvgPoint(svgX, svgY);
 }
 

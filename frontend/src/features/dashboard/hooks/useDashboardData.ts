@@ -10,20 +10,22 @@ import {
 } from "react";
 import { apiRequest } from "@/shared/api";
 import type {
-  AQIForecastResponse,
-  CityOption,
   CommuteMode,
   CookingFuel,
-  DailyAirPlanResponse,
   HouseholdProfile,
   IncenseUsage,
   IndiaMapResponse,
-  IndoorSimulationResponse,
   PurifierLevel,
-  SwapComparisonResponse,
-  WhatIfResponse,
   WindowState,
 } from "@/shared/contracts";
+import {
+  type DashboardState,
+  compareSwapsRequest,
+  fetchTelemetrySnapshot,
+  persistCityChange,
+  simulateIndoorRequest,
+  simulateWhatIfRequest,
+} from "./dashboardApi";
 
 export interface IndoorControlsState {
   window_state: WindowState;
@@ -36,22 +38,6 @@ export interface IndoorControlsState {
 export interface SwapControlsState {
   target_commute: CommuteMode;
   target_cooking: CookingFuel;
-}
-
-interface DashboardState {
-  cities: CityOption[];
-  indiaMap: IndiaMapResponse | null;
-  profile: HouseholdProfile | null;
-  forecast: AQIForecastResponse | null;
-  routine: DailyAirPlanResponse | null;
-  indoor: IndoorSimulationResponse | null;
-  swaps: SwapComparisonResponse | null;
-  whatIf: WhatIfResponse | null;
-  loading: boolean;
-  refreshing: boolean;
-  mapRefreshing: boolean;
-  pendingCity: string | null;
-  error: string | null;
 }
 
 const LIVE_POLL_INTERVAL_MS = 300_000;
@@ -85,71 +71,6 @@ const INITIAL_SWAP_CONTROLS: SwapControlsState = {
   target_cooking: "induction",
 };
 
-async function persistCityChange(
-  profile: HouseholdProfile,
-  city: string,
-): Promise<HouseholdProfile> {
-  return apiRequest<HouseholdProfile>("/profiles/me", {
-    method: "PUT",
-    body: JSON.stringify({
-      household_name: profile.household_name,
-      city,
-      family_size: profile.family_size,
-      has_kids: profile.has_kids,
-      has_elderly: profile.has_elderly,
-      commute_mode: profile.commute_mode,
-      commute_distance_km: profile.commute_distance_km,
-      cooking_fuel: profile.cooking_fuel,
-      budget_tier: profile.budget_tier,
-    }),
-  });
-}
-
-async function fetchTelemetrySnapshot(
-  forceRefresh: boolean,
-  indoorInput: IndoorControlsState,
-  swapInput: SwapControlsState,
-  useProfileFuel: boolean,
-) {
-  const refreshQuery = forceRefresh ? "?refresh=true" : "";
-  const [cities, profile] = await Promise.all([
-    apiRequest<CityOption[]>("/profiles/cities").catch(() => []),
-    apiRequest<HouseholdProfile>("/profiles/me"),
-  ]);
-  const effectiveCooking = useProfileFuel
-    ? profile.cooking_fuel
-    : indoorInput.cooking_fuel;
-
-  const [forecast, routine, indoor, swaps, whatIf] = await Promise.all([
-    apiRequest<AQIForecastResponse>(`/aqi/forecast${refreshQuery}`),
-    apiRequest<DailyAirPlanResponse>("/routines/daily-plan"),
-    apiRequest<IndoorSimulationResponse>("/indoor/simulate", {
-      method: "POST",
-      body: JSON.stringify({ ...indoorInput, cooking_fuel: effectiveCooking }),
-    }),
-    apiRequest<SwapComparisonResponse>("/swaps/compare", {
-      method: "POST",
-      body: JSON.stringify({
-        current_commute: profile.commute_mode,
-        target_commute: swapInput.target_commute,
-        daily_distance_km: profile.commute_distance_km,
-        current_cooking: profile.cooking_fuel,
-        target_cooking: swapInput.target_cooking,
-      }),
-    }),
-    apiRequest<WhatIfResponse>("/simulator/what-if", {
-      method: "POST",
-      body: JSON.stringify({
-        window_state: indoorInput.window_state,
-        purifier_level: "high",
-        target_commute: swapInput.target_commute,
-        target_cooking: swapInput.target_cooking,
-      }),
-    }),
-  ]);
-  return { cities, profile, forecast, routine, indoor, swaps, whatIf };
-}
-
 function useDashboardMutations({
   profile,
   setState,
@@ -167,10 +88,7 @@ function useDashboardMutations({
     async (next: IndoorControlsState): Promise<void> => {
       setIndoorControls(next);
       try {
-        const indoor = await apiRequest<IndoorSimulationResponse>("/indoor/simulate", {
-          method: "POST",
-          body: JSON.stringify(next),
-        });
+        const indoor = await simulateIndoorRequest(next);
         setState((prev) => ({ ...prev, indoor, error: null }));
       } catch (err) {
         setState((prev) => ({
@@ -186,16 +104,7 @@ function useDashboardMutations({
     async (next: SwapControlsState): Promise<void> => {
       setSwapControls(next);
       try {
-        const swaps = await apiRequest<SwapComparisonResponse>("/swaps/compare", {
-          method: "POST",
-          body: JSON.stringify({
-            current_commute: profile?.commute_mode ?? "car_petrol",
-            target_commute: next.target_commute,
-            daily_distance_km: profile?.commute_distance_km ?? 14,
-            current_cooking: profile?.cooking_fuel ?? "lpg",
-            target_cooking: next.target_cooking,
-          }),
-        });
+        const swaps = await compareSwapsRequest(profile, next);
         setState((prev) => ({ ...prev, swaps, error: null }));
       } catch (err) {
         setState((prev) => ({
@@ -215,10 +124,7 @@ function useDashboardMutations({
       target_cooking: CookingFuel;
     }): Promise<void> => {
       try {
-        const whatIf = await apiRequest<WhatIfResponse>("/simulator/what-if", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
+        const whatIf = await simulateWhatIfRequest(payload);
         setState((prev) => ({ ...prev, whatIf, error: null }));
       } catch (err) {
         setState((prev) => ({
@@ -337,12 +243,12 @@ export function useDashboardData(authReady = true) {
 
   useEffect(() => {
     if (!authReady) return;
-    loadAll(false).catch(() => undefined);
-    refreshIndiaMap(false).catch(() => undefined);
+    loadAll(false);
+    refreshIndiaMap(false);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        loadAll(true).catch(() => undefined);
-        refreshIndiaMap(true).catch(() => undefined);
+        loadAll(true);
+        refreshIndiaMap(true);
       }
     }, LIVE_POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);

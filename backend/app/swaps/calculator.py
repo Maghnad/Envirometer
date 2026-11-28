@@ -46,6 +46,12 @@ COOKING_FACTORS: dict[CookingFuel, CookingProfile] = {
 }
 
 
+_COMMUTE_DAYS_PER_YEAR = 260.0
+_COMMUTE_DAYS_PER_MONTH = 22.0
+_COOKING_DAYS_PER_YEAR = 365.0
+_COOKING_DAYS_PER_MONTH = 30.0
+
+
 def compute_commute_swap(
     request: SwapComparisonRequest,
     outdoor_pm25: float,
@@ -57,12 +63,13 @@ def compute_commute_swap(
     co2_day = round(
         (cur.co2e_kg_per_km - tgt.co2e_kg_per_km) * request.daily_distance_km, 2
     )
-    co2_year = round(co2_day * 260.0, 1)
+    co2_year = round(co2_day * _COMMUTE_DAYS_PER_YEAR, 1)
     pm25_cur = outdoor_pm25 * cur.exposure_multiplier
     pm25_tgt = outdoor_pm25 * tgt.exposure_multiplier
     pm25_avoided = round(max(0.0, pm25_cur - pm25_tgt), 1)
+    cost_delta_per_km = tgt.cost_inr_per_km - cur.cost_inr_per_km
     cost_month = round(
-        (tgt.cost_inr_per_km - cur.cost_inr_per_km) * request.daily_distance_km * 22.0,
+        cost_delta_per_km * request.daily_distance_km * _COMMUTE_DAYS_PER_MONTH,
         0,
     )
     projected_naqi = compute_naqi_from_pm25(pm25_tgt)
@@ -86,9 +93,11 @@ def compute_cooking_swap(request: SwapComparisonRequest) -> SwapOptionImpact:
     tgt = COOKING_FACTORS[request.target_cooking]
 
     co2_day = round(cur.co2e_kg_per_day - tgt.co2e_kg_per_day, 2)
-    co2_year = round(co2_day * 365.0, 1)
+    co2_year = round(co2_day * _COOKING_DAYS_PER_YEAR, 1)
     pm25_avoided = round(max(0.0, cur.indoor_pm25_delta - tgt.indoor_pm25_delta), 1)
-    cost_month = round((tgt.cost_inr_per_day - cur.cost_inr_per_day) * 30.0, 0)
+    cost_month = round(
+        (tgt.cost_inr_per_day - cur.cost_inr_per_day) * _COOKING_DAYS_PER_MONTH, 0
+    )
     projected_naqi = compute_naqi_from_pm25(tgt.indoor_pm25_delta)
 
     return SwapOptionImpact(

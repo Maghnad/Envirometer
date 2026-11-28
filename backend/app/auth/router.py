@@ -33,8 +33,10 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 def _set_auth_cookies(response: Response, refresh_token: str) -> None:
-    """Attach HttpOnly refresh cookie and CSRF double-submit cookie."""
+    """Attach HttpOnly refresh cookie, CSRF cookie, and no-store cache headers."""
     settings = get_settings()
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
@@ -142,8 +144,14 @@ async def refresh_tokens(
 
 
 @router.post("/logout", response_model=MessageResponse)
-async def logout(response: Response) -> MessageResponse:
+async def logout(request: Request, response: Response) -> MessageResponse:
     """Clear HttpOnly refresh token and CSRF cookies."""
+    if request.cookies.get("refresh_token"):
+        verify_csrf_double_submit(
+            request.cookies.get("csrf_token"),
+            request.headers.get("X-CSRF-Token"),
+        )
+    response.headers["Cache-Control"] = "no-store"
     response.delete_cookie(key="refresh_token", path="/auth")
     response.delete_cookie(key="csrf_token", path="/")
     return MessageResponse(message="Signed out successfully.")
@@ -151,7 +159,9 @@ async def logout(response: Response) -> MessageResponse:
 
 @router.get("/me", response_model=UserProfile)
 async def get_me(
+    response: Response,
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> UserProfile:
     """Return profile details for the authenticated user."""
+    response.headers["Cache-Control"] = "no-store"
     return UserProfile.model_validate(current_user)

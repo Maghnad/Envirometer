@@ -56,13 +56,15 @@ async def test_auth_lifecycle_and_demo_household(async_client: AsyncClient) -> N
     assert me.status_code == 200
     assert me.json()["is_demo"] is True
 
-    # 5. Refresh & Logout
+    # 5. Refresh & Logout (with double-submit CSRF header)
     ref = await async_client.post(
         "/auth/refresh",
         json={"refresh_token": tokens["refresh_token"]},
     )
     assert ref.status_code == 200
-    assert (await async_client.post("/auth/logout")).status_code == 200
+    csrf_hdr = {"X-CSRF-Token": ref.cookies.get("csrf_token") or ""}
+    logout_res = await async_client.post("/auth/logout", headers=csrf_hdr)
+    assert logout_res.status_code == 200
 
 
 @pytest.mark.asyncio

@@ -46,7 +46,7 @@ export function WorkspaceTabsBar({
 
   return (
     <div className="space-y-2 border-b border-hairline pb-3">
-      <nav aria-label="Choose what you want to do" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label="Choose what you want to do" className="flex flex-wrap gap-1.5">
         {WORKSPACE_TABS.map((tab) => (
           <button
             key={tab.id}
@@ -63,7 +63,7 @@ export function WorkspaceTabsBar({
             {tab.label}
           </button>
         ))}
-      </nav>
+      </div>
       {currentTabMeta && (
         <p aria-live="polite" className="text-xs text-muted">
           {currentTabMeta.guide}

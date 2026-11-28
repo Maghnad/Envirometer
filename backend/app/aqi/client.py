@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, TypedDict
@@ -12,6 +13,7 @@ from app.config import get_settings
 from app.shared.exceptions import ExternalProviderError
 from app.shared.http_client import HttpRequestOptions, request_json
 
+logger = logging.getLogger("envirometer.aqi")
 _FORECAST_HOURS = 48
 _FORECAST_DAYS = 3
 _HOUR_PREFIX_LEN = 13
@@ -127,7 +129,8 @@ class OpenMeteoClient:
                     http_client=self._http_client,
                 ),
             )
-        except (httpx.HTTPError, ValueError):
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.warning("Google Air Quality fallback to Open-Meteo: %s", exc)
             return None
 
         return self._parse_google_current(raw)

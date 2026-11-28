@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import type { SelectOption } from "@/shared/options";
 
 const FIELD_CLASS =
@@ -112,9 +112,14 @@ export function CheckboxField({
   checked,
   onChange,
 }: CheckboxFieldProps): React.JSX.Element {
+  const inputId = useId();
   return (
-    <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-sm text-ink">
+    <label
+      htmlFor={inputId}
+      className="flex min-h-[36px] cursor-pointer items-center gap-2 text-sm text-ink"
+    >
       <input
+        id={inputId}
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}

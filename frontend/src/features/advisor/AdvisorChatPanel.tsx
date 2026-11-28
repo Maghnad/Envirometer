@@ -64,7 +64,7 @@ export function AdvisorChatPanel(): React.JSX.Element {
             type="button"
             aria-label="Clear conversation history"
             onClick={() => setHistory([])}
-            className="rounded border border-hairline px-2.5 py-1 text-xs font-medium text-muted hover:text-ink"
+            className="min-h-[36px] rounded border border-hairline px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
           >
             Clear thread
           </button>

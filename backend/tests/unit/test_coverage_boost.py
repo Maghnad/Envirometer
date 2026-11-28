@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 from collections import deque
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -27,7 +28,7 @@ from app.aqi.service import (
     _MAX_CACHE_ENTRIES,
     _prune_cache,
 )
-from app.auth.service import AuthService
+from app.auth.service import AuthService, _validate_google_claims
 from app.auth.tokens import create_refresh_token
 from app.config import Settings, get_settings
 from app.database import Base, get_db
@@ -311,7 +312,8 @@ async def test_aqi_client_cache_and_city_edge_cases(
             return httpx.Response(200, json={"embedding": {"values": [1.0, 0.0]}})
         return httpx.Response(500, text="corpus embed failed")
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(_partial_embed)) as http:
+    transport = httpx.MockTransport(_partial_embed)
+    async with httpx.AsyncClient(transport=transport) as http:
         res = await retrieve_relevant_guidance_async("toddler outside", LLMClient(http))
         assert res.topic == "children_elderly"
 
@@ -378,15 +380,80 @@ async def test_auth_tokens_oauth_errors_and_db_lifecycle(
 
     await eng.dispose()
 
-    # Exercise lifespan startup & get_db rollback/commit cleanly
+
+@pytest.mark.asyncio
+async def test_lifespan_and_get_db_lifecycle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app import database
     from app import main as main_mod
+
+    test_db_url = f"sqlite+aiosqlite:///{tmp_path}/lifespan_test.db"
+    isolated_engine = database.build_engine(test_db_url)
+    isolated_session = async_sessionmaker(
+        bind=isolated_engine, class_=AsyncSession, expire_on_commit=False
+    )
+    monkeypatch.setattr(database, "engine", isolated_engine)
+    monkeypatch.setattr(database, "AsyncSessionLocal", isolated_session)
 
     async with lifespan(main_mod.app):
         gen = get_db()
         session = await gen.__anext__()
         assert session is not None
-        await gen.aclose()
+        with pytest.raises(StopAsyncIteration):
+            await gen.__anext__()
     gen_err = get_db()
     await gen_err.__anext__()
     with pytest.raises(RuntimeError):
         await gen_err.athrow(RuntimeError("rollback check"))
+    await isolated_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_unhandled_error_and_logout_csrf_guard(
+    async_client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from fastapi import Response
+    from httpx import ASGITransport
+
+    from app.main import create_app
+
+    await async_client.post("/auth/demo")
+    bad_logout = await async_client.post("/auth/logout")
+    assert bad_logout.status_code == 401
+
+    monkeypatch.setenv("GOOGLE_MAPS_API_KEY", "gmaps-key")
+    get_settings.cache_clear()
+
+    def _geo_fail(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, text="unavailable")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_geo_fail)) as http:
+        assert await _try_google_geocode("Pune", http) is None
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("JWT_SECRET", "prod-secret-minimum-32-characters-long!!")
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "")
+    get_settings.cache_clear()
+    with pytest.raises(UnauthorizedError):
+        _validate_google_claims({"email_verified": "true", "email": "a@b.com"})
+
+    app_err = create_app()
+
+    @app_err.get("/boom")
+    async def _boom() -> None:
+        raise RuntimeError("sensitive trace detail")
+
+    @app_err.get("/leaky-header")
+    async def _leaky() -> Response:
+        return Response(content="ok", headers={"server": "secret-srv"})
+
+    transport = ASGITransport(app=app_err, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as err_client:
+        res = await err_client.get("/boom")
+        assert res.status_code == 500
+        assert res.json() == {"detail": "Internal server error."}
+        clean_res = await err_client.get("/leaky-header")
+        assert "server" not in clean_res.headers

@@ -99,7 +99,7 @@ export function CityDivisionGrid({
                   onSelectCity(item.city);
                 }
               }}
-              className={`flex items-center justify-between rounded border px-2.5 py-1.5 text-left text-xs transition-colors ${
+              className={`flex min-h-[36px] items-center justify-between rounded border px-2.5 py-1.5 text-left text-xs transition-colors ${
                 selected
                   ? "border-ink bg-surface font-semibold text-ink"
                   : "border-hairline bg-surface/70 text-ink hover:border-zinc-400"

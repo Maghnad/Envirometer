@@ -71,6 +71,10 @@ pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "--cov=app --cov-report=term-missing"
 
+[tool.coverage.run]
+concurrency = ["greenlet", "thread"]
+source = ["app"]
+
 [tool.pylint.main]
 max-line-length = 88
 disable = ["too-few-public-methods"]

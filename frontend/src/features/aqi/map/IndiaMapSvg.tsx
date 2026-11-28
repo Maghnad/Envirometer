@@ -59,13 +59,14 @@ export function IndiaMapSvg({
 
   return (
     <div className="rounded border border-hairline bg-[#EBE7DC] p-3">
-      <p className="sr-only">
+      <p id="india-map-instructions" className="sr-only">
         Use Tab to move across Indian city divisions and press Enter or Space to select.
       </p>
       <svg
         viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
         role="group"
         aria-label="Interactive air quality map of India divided by city regions"
+        aria-describedby="india-map-instructions"
         className="mx-auto h-auto max-h-[450px] w-full"
       >
         <title>India City-Wise Air Quality Map</title>

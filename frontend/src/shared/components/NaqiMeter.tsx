@@ -35,7 +35,7 @@ export function NaqiMeter({
       aria-valuenow={boundedNaqi}
       aria-valuetext={`${boundedNaqi} (${band})`}
     >
-      <div className="relative pt-3">
+      <div className="relative pt-3" aria-hidden="true">
         <div
           style={{ left: `${clampedPct}%` }}
           className="absolute top-0 -translate-x-1/2"

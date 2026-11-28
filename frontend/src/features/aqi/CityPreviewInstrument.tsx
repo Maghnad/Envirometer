@@ -147,9 +147,9 @@ export function CityPreviewInstrument(): React.JSX.Element {
           type="button"
           disabled={loading}
           onClick={() => {
-            loadPreview(selectedCity, true).catch(() => undefined);
+            loadPreview(selectedCity, true);
           }}
-          className="btn-secondary !px-2.5 !py-1 !text-xs"
+          className="btn-secondary !min-h-[36px] !px-3 !py-1.5 !text-xs"
         >
           {loading ? "Syncing..." : "Refresh live"}
         </button>
@@ -164,9 +164,9 @@ export function CityPreviewInstrument(): React.JSX.Element {
               type="button"
               aria-pressed={active}
               onClick={() => {
-                loadPreview(cityName, false).catch(() => undefined);
+                loadPreview(cityName, false);
               }}
-              className={`rounded border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`min-h-[36px] rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 active
                   ? "border-ink bg-ink text-white"
                   : "border-hairline bg-canvas text-ink hover:bg-well"
@@ -182,7 +182,7 @@ export function CityPreviewInstrument(): React.JSX.Element {
         onSubmit={(e) => {
           e.preventDefault();
           if (cityQuery.trim().length >= 2) {
-            loadPreview(cityQuery.trim(), false).catch(() => undefined);
+            loadPreview(cityQuery.trim(), false);
           }
         }}
         className="mt-3 flex gap-2"
@@ -196,9 +196,9 @@ export function CityPreviewInstrument(): React.JSX.Element {
           value={cityQuery}
           onChange={(e) => setCityQuery(e.target.value)}
           placeholder="Search any city (e.g. Pune, Jaipur, London)"
-          className="flex-1 rounded border border-hairline bg-white px-2.5 py-1.5 text-xs text-ink"
+          className="min-h-[36px] flex-1 rounded border border-hairline bg-white px-2.5 py-1.5 text-xs text-ink"
         />
-        <button type="submit" disabled={loading} className="btn-secondary !px-3 !py-1.5 !text-xs">
+        <button type="submit" disabled={loading} className="btn-secondary !min-h-[36px] !px-3 !py-1.5 !text-xs">
           Check live
         </button>
       </form>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AuthFormCard } from "@/features/auth/AuthFormCard";
+import { SiteFooter } from "@/shared/components/SiteFooter";
 import { TopNav } from "@/shared/components/TopNav";
 
 export const metadata: Metadata = {
@@ -8,11 +9,12 @@ export const metadata: Metadata = {
 
 export default function SignupPage(): React.JSX.Element {
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="flex min-h-screen flex-col bg-canvas">
       <TopNav activeRoute="signup" />
-      <main id="main-content" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-12 sm:px-6">
         <AuthFormCard mode="signup" />
       </main>
+      <SiteFooter />
     </div>
   );
 }

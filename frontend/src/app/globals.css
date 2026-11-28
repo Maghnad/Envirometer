@@ -20,6 +20,12 @@ body {
   outline-offset: 2px;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: #52525b;
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

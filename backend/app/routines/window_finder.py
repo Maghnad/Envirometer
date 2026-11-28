@@ -10,6 +10,14 @@ from app.shared.naqi import classify_naqi_band
 DAYLIGHT_START_HOUR = 6
 DAYLIGHT_END_HOUR = 20
 KIDS_SAFE_NAQI_LIMIT = 150
+_ELDERLY_EXERCISE_NAQI_LIMIT = 150
+_GENERAL_EXERCISE_NAQI_LIMIT = 200
+_TRANSIT_CO2E_SAVED_PER_KM = 0.145
+_TRANSIT_INR_SAVED_PER_KM = 4.5
+_COMMUTE_WINDOW_HOURS = (7, 10)
+_EXERCISE_WINDOW_HOURS = (11, 17)
+_PLAY_WINDOW_HOURS = (12, 17)
+_MOTORIZED_MODES = frozenset({"car_petrol", "car_diesel", "two_wheeler"})
 
 
 def find_cleanest_ventilation_window(
@@ -68,11 +76,16 @@ def build_daily_slots(
     """Generate personalized ventilation, exercise, commute, and play slots."""
     next_24 = hourly[:24]
     peak_pm25 = max(pt.pm25 for pt in next_24)
-    morning_commute = _best_hour_in_range(next_24, 7, 10)
-    exercise_hour = _best_hour_in_range(next_24, 11, 17)
-    play_hour = _best_hour_in_range(next_24, 12, 17)
+    morning_commute = _best_hour_in_range(next_24, *_COMMUTE_WINDOW_HOURS)
+    exercise_hour = _best_hour_in_range(next_24, *_EXERCISE_WINDOW_HOURS)
+    play_hour = _best_hour_in_range(next_24, *_PLAY_WINDOW_HOURS)
 
-    safe_exercise = exercise_hour.naqi <= (150 if profile.has_elderly else 200)
+    exercise_limit = (
+        _ELDERLY_EXERCISE_NAQI_LIMIT
+        if profile.has_elderly
+        else _GENERAL_EXERCISE_NAQI_LIMIT
+    )
+    safe_exercise = exercise_hour.naqi <= exercise_limit
     exercise_advice = (
         f"Low-impact outdoor walk/run safe at {exercise_hour.hour_label}."
         if safe_exercise
@@ -87,19 +100,26 @@ def build_daily_slots(
         else "Keep children indoors with filtration; use active indoor games."
     )
 
-    car_modes = {"car_petrol", "car_diesel", "two_wheeler"}
-    if profile.commute_mode in car_modes:
+    if profile.commute_mode in _MOTORIZED_MODES:
         commute_action = (
             f"Shift {profile.commute_distance_km:.0f} km commute to Metro/transit "
             f"at {morning_commute.hour_label} and wear an N95 outdoors."
         )
-        commute_co2e = round(profile.commute_distance_km * 0.145, 2)
+        commute_co2e = round(
+            profile.commute_distance_km * _TRANSIT_CO2E_SAVED_PER_KM, 2
+        )
     else:
         commute_action = (
             f"Continue {profile.commute_mode} at {morning_commute.hour_label}; "
             "avoid main-road idling junctions."
         )
         commute_co2e = 0.0
+
+    cost_delta = (
+        -round(profile.commute_distance_km * _TRANSIT_INR_SAVED_PER_KM, 0)
+        if commute_co2e > 0
+        else 0.0
+    )
 
     return [
         RoutineSlot(
@@ -136,9 +156,7 @@ def build_daily_slots(
             band=morning_commute.band,
             pm25_avoided_ugm3=round(max(0.0, peak_pm25 - morning_commute.pm25), 1),
             co2e_saved_kg=commute_co2e,
-            cost_delta_inr=-round(profile.commute_distance_km * 4.5, 0)
-            if commute_co2e > 0
-            else 0.0,
+            cost_delta_inr=cost_delta,
         ),
         RoutineSlot(
             slot_label=play_activity,

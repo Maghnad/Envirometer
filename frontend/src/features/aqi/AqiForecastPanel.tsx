@@ -62,7 +62,7 @@ function HourlyTrajectoryChart({
               setDayTab(0);
               setSelectedHourIdx(0);
             }}
-            className={`rounded-sm px-2.5 py-1 text-xs font-medium ${
+            className={`min-h-[36px] rounded-sm px-2.5 py-1 text-xs font-medium ${
               dayTab === 0 ? "bg-surface text-ink shadow-sm" : "text-muted"
             }`}
           >
@@ -75,7 +75,7 @@ function HourlyTrajectoryChart({
               setDayTab(1);
               setSelectedHourIdx(0);
             }}
-            className={`rounded-sm px-2.5 py-1 text-xs font-medium ${
+            className={`min-h-[36px] rounded-sm px-2.5 py-1 text-xs font-medium ${
               dayTab === 1 ? "bg-surface text-ink shadow-sm" : "text-muted"
             }`}
           >
@@ -105,7 +105,7 @@ function HourlyTrajectoryChart({
               aria-label={`${point.hour_label} NAQI ${point.naqi} ${point.band}`}
               aria-pressed={selected}
               title={`${point.hour_label} — NAQI ${point.naqi} (${point.pm25} µg/m³)`}
-              className={`flex h-full flex-1 flex-col items-center justify-end rounded-t-sm transition-opacity ${
+              className={`flex h-full min-w-[8px] flex-1 flex-col items-center justify-end rounded-t-sm transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b3527] ${
                 selected ? "ring-1 ring-ink" : "opacity-85 hover:opacity-100"
               }`}
             >

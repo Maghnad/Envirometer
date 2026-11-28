@@ -83,24 +83,32 @@ _HACKS_CATALOG: tuple[IndoorHack, ...] = (
 )
 
 
+_PENETRATION_FACTOR = 0.78
+_NATURAL_DEPOSITION_RATE = 0.20
+_EXHAUST_CAPTURE_MULTIPLIER = 0.45
+_MIN_INDOOR_PM25 = 4.0
+_MIN_VENT_LOSS = 0.1
+
+
 def compute_indoor_pm25(
     outdoor_pm25: float,
     params: IndoorSimulationRequest,
 ) -> float:
     """Compute steady-state room PM2.5 (µg/m³) via mass balance."""
     ach = _WINDOW_ACH[params.window_state]
-    penetration = 0.78
-    deposition = 0.20
     purifier_rate = _PURIFIER_CADR_RATE[params.purifier_level]
 
     cooking_src = _COOKING_SOURCE[params.cooking_fuel]
     if params.exhaust_fan_on:
-        cooking_src *= 0.45
+        cooking_src *= _EXHAUST_CAPTURE_MULTIPLIER
     incense_src = _INCENSE_SOURCE[params.incense_usage]
 
-    total_gain = (penetration * ach * outdoor_pm25) + cooking_src + incense_src
-    total_loss = ach + deposition + purifier_rate
-    return round(max(4.0, total_gain / max(total_loss, 0.1)), 1)
+    total_gain = (
+        (_PENETRATION_FACTOR * ach * outdoor_pm25) + cooking_src + incense_src
+    )
+    total_loss = ach + _NATURAL_DEPOSITION_RATE + purifier_rate
+    steady_state = total_gain / max(total_loss, _MIN_VENT_LOSS)
+    return round(max(_MIN_INDOOR_PM25, steady_state), 1)
 
 
 def select_tiered_hacks(budget_tier: BudgetTier) -> list[IndoorHack]:

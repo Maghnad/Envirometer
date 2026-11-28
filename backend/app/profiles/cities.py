@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 
 import httpx
@@ -9,6 +10,8 @@ import httpx
 from app.config import get_settings
 from app.shared.exceptions import ExternalProviderError, NotFoundError
 from app.shared.http_client import HttpRequestOptions, request_json
+
+logger = logging.getLogger("envirometer.geocoding")
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,7 +149,8 @@ async def _try_google_geocode(
                 http_client=http_client,
             ),
         )
-    except (httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("Google Geocoding fallback to Open-Meteo: %s", exc)
         return None
     return _parse_google_geocode_hit(payload, city_name)
 
