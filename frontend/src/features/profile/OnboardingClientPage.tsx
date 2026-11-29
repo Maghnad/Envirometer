@@ -20,7 +20,7 @@ export function OnboardingClientPage(): React.JSX.Element {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <TopNav activeRoute="onboarding" />
-      <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 focus:outline-none sm:px-6">
         {isLoading || !user ? (
           <div>
             <h1 className="font-serif text-2xl font-semibold text-ink">

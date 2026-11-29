@@ -82,7 +82,7 @@ export function HomeClientPage(): React.JSX.Element {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <TopNav activeRoute="home" />
-      <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:py-16">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 focus:outline-none sm:px-6 lg:py-16">
         <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-start">
           <div>
             <h1 className="font-serif text-4xl font-semibold leading-[1.12] tracking-tight text-ink sm:text-5xl">

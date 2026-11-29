@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 
 export type WorkspaceTab = "today" | "room" | "swaps" | "advisor" | "all";
 
@@ -41,28 +41,59 @@ export function WorkspaceTabsBar({
   readonly activeTab: WorkspaceTab;
   readonly onSelectTab: (tab: WorkspaceTab) => void;
 }): React.JSX.Element {
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const currentTabMeta =
     WORKSPACE_TABS.find((t) => t.id === activeTab) ?? WORKSPACE_TABS[0];
 
+  function handleTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, idx: number): void {
+    const keyMap: Record<string, number> = {
+      ArrowRight: (idx + 1) % WORKSPACE_TABS.length,
+      ArrowLeft: (idx - 1 + WORKSPACE_TABS.length) % WORKSPACE_TABS.length,
+      Home: 0,
+      End: WORKSPACE_TABS.length - 1,
+    };
+    const nextIdx = keyMap[e.key];
+    const targetTab = nextIdx !== undefined ? WORKSPACE_TABS[nextIdx] : undefined;
+    if (nextIdx !== undefined && targetTab) {
+      e.preventDefault();
+      onSelectTab(targetTab.id);
+      tabRefs.current[nextIdx]?.focus();
+    }
+  }
+
   return (
     <div className="space-y-2 border-b border-hairline pb-3">
-      <div role="group" aria-label="Choose what you want to do" className="flex flex-wrap gap-1.5">
-        {WORKSPACE_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            aria-pressed={activeTab === tab.id}
-            aria-controls="workspace-panels"
-            onClick={() => onSelectTab(tab.id)}
-            className={`btn-tab min-h-[36px] ${
-              activeTab === tab.id
-                ? "border-ink bg-ink text-white shadow-sm"
-                : "border-hairline bg-surface text-ink hover:border-zinc-400 hover:bg-well/60"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="Choose what you want to do"
+        className="flex flex-wrap gap-1.5"
+      >
+        {WORKSPACE_TABS.map((tab, idx) => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[idx] = el;
+              }}
+              id={`workspace-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              aria-controls="workspace-panels"
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => onSelectTab(tab.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+              className={`btn-tab min-h-[36px] ${
+                isSelected
+                  ? "border-ink bg-ink text-white shadow-sm"
+                  : "border-hairline bg-surface text-ink hover:border-zinc-400 hover:bg-well/60"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
       {currentTabMeta && (
         <p aria-live="polite" className="text-xs text-muted">

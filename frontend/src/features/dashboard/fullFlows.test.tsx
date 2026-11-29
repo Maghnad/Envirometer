@@ -36,9 +36,11 @@ describe("Full Frontend Branch, Error Handling, Landmark & Accessibility Flows",
   });
 
   it("enforces useAuth provider boundary and handles demo launch error alert", async () => {
+    const consoleErr = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => render(<BrokenAuthConsumer />)).toThrow(
       "useAuth must be used inside AuthProvider",
     );
+    consoleErr.mockRestore();
 
     vi.stubGlobal(
       "fetch",

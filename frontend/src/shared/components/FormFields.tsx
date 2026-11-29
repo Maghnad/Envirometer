@@ -52,6 +52,8 @@ export function TextInputField({
         placeholder={placeholder}
         autoComplete={autoComplete}
         list={list}
+        inputMode={type === "number" ? "numeric" : undefined}
+        aria-required={required || undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         value={value}

@@ -253,10 +253,10 @@ describe("Pages, Keyboard Focus, Map Spot Sampling, and API Client Coverage", ()
     );
 
     expect(await screen.findByText(/Your Hour-by-Hour Daily Plan/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "2. Clean Your Room" }));
+    fireEvent.click(screen.getByRole("tab", { name: "2. Clean Your Room" }));
     expect(screen.getByText(/Test Your Room Air/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show Everything" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Show Everything" }));
     const select = screen.getByLabelText(/Switch preset city location/i);
     fireEvent.change(select, { target: { value: "Mumbai" } });
     await waitFor(() =>

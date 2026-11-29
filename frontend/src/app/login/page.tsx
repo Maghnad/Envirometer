@@ -11,7 +11,7 @@ export default function LoginPage(): React.JSX.Element {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <TopNav activeRoute="login" />
-      <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-12 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-12 focus:outline-none sm:px-6">
         <AuthFormCard mode="login" />
       </main>
       <SiteFooter />

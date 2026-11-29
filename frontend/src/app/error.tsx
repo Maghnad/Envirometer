@@ -11,7 +11,7 @@ export default function GlobalError({
   readonly reset: () => void;
 }): React.JSX.Element {
   return (
-    <main id="main-content" className="mx-auto max-w-2xl px-4 py-16">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl px-4 py-16 focus:outline-none">
       <div role="alert" className="rounded border border-hairline bg-surface p-6">
         <h1 className="font-serif text-2xl font-semibold text-ink">
           Unable to load air telemetry view

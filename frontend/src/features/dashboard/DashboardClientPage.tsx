@@ -35,7 +35,7 @@ export function DashboardClientPage(): React.JSX.Element {
     return (
       <div className="flex min-h-screen flex-col bg-canvas">
         <TopNav activeRoute="dashboard" />
-        <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 focus:outline-none sm:px-6">
           <h1 className="font-serif text-2xl font-semibold text-ink">
             Your Home Air Plan
           </h1>
@@ -57,7 +57,7 @@ export function DashboardClientPage(): React.JSX.Element {
     <div className="flex min-h-screen flex-col bg-canvas">
       <TopNav activeRoute="dashboard" />
 
-      <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 focus:outline-none sm:px-6">
         <DashboardHeader
           householdName={data.profile?.household_name ?? "Your Home Air Plan"}
           city={data.profile?.city ?? "Delhi NCR"}
@@ -88,6 +88,8 @@ export function DashboardClientPage(): React.JSX.Element {
 
         <div
           id="workspace-panels"
+          role="tabpanel"
+          aria-labelledby={`workspace-tab-${activeTab}`}
           aria-busy={data.refreshing}
           className={`space-y-6 transition-opacity duration-150 ${
             data.refreshing ? "opacity-65" : "opacity-100"
@@ -147,8 +149,8 @@ export function DashboardClientPage(): React.JSX.Element {
           {show("swaps") && data.whatIf && (
             <WhatIfSimulatorPanel whatIf={data.whatIf} onSimulate={data.runWhatIf} />
           )}
+          {show("advisor") && <AdvisorChatPanel />}
         </div>
-        {show("advisor") && <AdvisorChatPanel />}
       </main>
       <SiteFooter />
     </div>

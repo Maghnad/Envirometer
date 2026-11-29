@@ -10,6 +10,51 @@ interface AqiForecastPanelProps {
   readonly forecast: AQIForecastResponse;
 }
 
+function HourlyDataTable({
+  series,
+}: {
+  readonly series: readonly HourlyForecastPoint[];
+}): React.JSX.Element {
+  return (
+    <details className="mt-3 rounded border border-hairline bg-canvas/70 px-3 py-2">
+      <summary className="cursor-pointer py-1 text-xs font-medium text-pine hover:text-ink">
+        View 24-hour accessible air-quality data table
+      </summary>
+      <div className="mt-2 max-h-60 overflow-auto">
+        <table className="w-full border-collapse text-left font-mono text-xs tabular-nums">
+          <caption className="sr-only">
+            Hourly CPCB NAQI and pollutant forecast values
+          </caption>
+          <thead>
+            <tr className="border-b border-hairline text-muted">
+              <th scope="col" className="py-1.5 pr-3 font-medium">Hour</th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">NAQI</th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">Band</th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">PM2.5</th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">PM10</th>
+              <th scope="col" className="py-1.5 font-medium">NO2</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-hairline">
+            {series.map((pt) => (
+              <tr key={pt.timestamp}>
+                <th scope="row" className="py-1 pr-3 font-medium text-ink">
+                  {pt.hour_label}
+                </th>
+                <td className="py-1 pr-3">{pt.naqi}</td>
+                <td className="py-1 pr-3 font-sans">{pt.band}</td>
+                <td className="py-1 pr-3">{pt.pm25.toFixed(1)}</td>
+                <td className="py-1 pr-3">{pt.pm10.toFixed(1)}</td>
+                <td className="py-1">{pt.no2.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
 function HourlyTrajectoryChart({
   hourly,
 }: {
@@ -133,6 +178,8 @@ function HourlyTrajectoryChart({
           </span>
         </div>
       )}
+
+      <HourlyDataTable series={activeSeries} />
     </div>
   );
 }
